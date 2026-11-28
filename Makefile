@@ -2,7 +2,7 @@ SHELL := /bin/bash
 -include .env
 export
 
-.PHONY: dev api web build run test check
+.PHONY: dev api web build run test check deploy
 
 ## dev: run the Go API and the Vite dev server together (open http://127.0.0.1:5173)
 dev:
@@ -29,3 +29,7 @@ test:
 check:
 	cd server && go vet ./...
 	cd web && npm run check
+
+## deploy: ship to Fly.io (see DEPLOY.md for first-time setup)
+deploy:
+	fly deploy

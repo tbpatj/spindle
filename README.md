@@ -38,7 +38,10 @@ spindle/
 3. Install deps once: `cd web && npm install`.
 4. Run `make dev` and open <http://127.0.0.1:5173>.
 
-Production: run `make run`. That builds the PWA and one Go binary, which
+Deploy to Fly.io: see [DEPLOY.md](DEPLOY.md) (`fly launch --no-deploy`, set
+secrets, `fly deploy`).
+
+Production elsewhere: run `make run`, or build the `Dockerfile`. That builds the PWA and one Go binary, which
 serves everything on `ADDR`. Put it behind HTTPS (a PWA needs it) and register
 `https://your.domain/api/auth/callback` as a redirect URI.
 

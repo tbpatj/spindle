@@ -1,0 +1,7 @@
+.git
+.env
+bin
+docs/screenshots
+**/node_modules
+web/build
+web/.svelte-kit
