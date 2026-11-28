@@ -74,8 +74,9 @@ class PlayerStore {
 
 	/** Device to send a play command to; undefined means "the active one". */
 	async targetDevice(): Promise<string | undefined> {
-		if (this.#activeDeviceId) return undefined;
+		// Prefer streaming in this browser; Spotify transfers playback here.
 		if (this.#localDeviceId) return this.#localDeviceId;
+		if (this.#activeDeviceId) return undefined;
 		const devices = await remote.getDevices();
 		const pick = devices.find((d) => d.isActive) ?? devices[0];
 		if (!pick) throw new NoDeviceError();
