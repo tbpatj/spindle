@@ -1,0 +1,75 @@
+/**
+ * Maps raw Spotify JSON into app types. Tolerant of the February 2026 renames
+ * (playlist `tracks` -> `items`, playlist item `track` -> `item`) so the app
+ * works for both newer development-mode apps and older/extended-quota ones.
+ */
+import type { Artist, Image, Page, PlaylistSummary, Track, User } from './types';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Raw = any;
+
+export function images(raw: Raw): Image[] {
+	return Array.isArray(raw) ? raw.filter((i) => i?.url) : [];
+}
+
+export function track(raw: Raw): Track | null {
+	if (!raw || raw.type === 'episode' || !raw.id || !raw.uri) return null;
+	return {
+		id: raw.id,
+		uri: raw.uri,
+		name: raw.name ?? 'Unknown',
+		artists: (raw.artists ?? []).map((a: Raw) => ({ id: a.id, name: a.name, uri: a.uri })),
+		album: {
+			id: raw.album?.id ?? '',
+			name: raw.album?.name ?? '',
+			uri: raw.album?.uri ?? '',
+			images: images(raw.album?.images)
+		},
+		durationMs: raw.duration_ms ?? 0,
+		explicit: !!raw.explicit
+	};
+}
+
+/** Playlist items and saved tracks wrap the track: { item | track, added_at }. */
+export function wrappedTrack(raw: Raw): Track | null {
+	return track(raw?.item ?? raw?.track);
+}
+
+export function playlist(raw: Raw): PlaylistSummary {
+	const items = raw.items ?? raw.tracks;
+	return {
+		id: raw.id,
+		uri: raw.uri,
+		name: raw.name ?? '',
+		description: stripHtml(raw.description ?? ''),
+		images: images(raw.images),
+		ownerName: raw.owner?.display_name ?? raw.owner?.id ?? '',
+		total: typeof items?.total === 'number' ? items.total : 0
+	};
+}
+
+export function artist(raw: Raw): Artist {
+	return { id: raw.id, uri: raw.uri, name: raw.name, images: images(raw.images) };
+}
+
+export function user(raw: Raw): User {
+	return { id: raw.id, name: raw.display_name ?? raw.id, images: images(raw.images) };
+}
+
+export function page<T>(raw: Raw, map: (item: Raw) => T | null): Page<T> {
+	return {
+		items: (raw?.items ?? []).map(map).filter((x: T | null): x is T => x !== null),
+		total: raw?.total ?? 0,
+		offset: raw?.offset ?? 0,
+		fetched: raw?.items?.length ?? 0,
+		next: raw?.next ?? null
+	};
+}
+
+function stripHtml(s: string): string {
+	return s
+		.replace(/<[^>]*>/g, '')
+		.replace(/&amp;/g, '&')
+		.replace(/&#x27;|&#39;/g, "'")
+		.replace(/&quot;/g, '"');
+}

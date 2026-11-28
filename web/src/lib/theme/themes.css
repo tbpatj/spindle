@@ -1,0 +1,68 @@
+/*
+ * Theme tokens. Every color in the app resolves to one of these variables,
+ * so a theme is just a block that overrides them. Switch with
+ * <html data-theme="ember"> (see #lib/theme/theme.svelte.ts).
+ *
+ * --ambience-hue drives the per-song vinyl label colors: each song's hashed
+ * color is folded into a band around this hue (see #lib/color/ambience.ts).
+ */
+
+:root,
+[data-theme='violet'] {
+	--primary: #a78bfa;
+	--primary-strong: #8b6cf0;
+	--on-primary: #140f24;
+	--secondary: #f0abfc;
+
+	--bg: #0e0b1a;
+	--bg-raised: #161127;
+	--surface: #221b38;
+	--surface-hover: #2c2447;
+	--surface-press: #362c57;
+	--overlay: rgb(8 6 16 / 0.72);
+
+	--text: #f6f4ff;
+	--text-muted: #aaa4c2;
+	--text-subtle: #6f6990;
+	--border: rgb(255 255 255 / 0.08);
+	--danger: #ff6b8a;
+
+	--vinyl: #0c0b10;
+	--vinyl-groove: #1d1b25;
+	--vinyl-sheen: rgb(255 255 255 / 0.1);
+
+	--ambience-hue: 290;
+	--ambience-spread: 50; /* degrees either side of the hue */
+	--ambience-l: 0.68;
+	--ambience-c: 0.13;
+}
+
+[data-theme='ember'] {
+	--primary: #ff9f6b;
+	--primary-strong: #f07a3f;
+	--on-primary: #24110a;
+	--secondary: #ffd27a;
+	--bg: #140c0a;
+	--bg-raised: #1e1310;
+	--surface: #2e1d17;
+	--surface-hover: #3a251d;
+	--surface-press: #472e24;
+	--text-muted: #c2aaa0;
+	--text-subtle: #8a6f65;
+	--ambience-hue: 45;
+}
+
+[data-theme='mint'] {
+	--primary: #5eead4;
+	--primary-strong: #2dd4bf;
+	--on-primary: #062320;
+	--secondary: #a5f3fc;
+	--bg: #08120f;
+	--bg-raised: #0e1a17;
+	--surface: #15281f;
+	--surface-hover: #1c3329;
+	--surface-press: #234033;
+	--text-muted: #9fbfb4;
+	--text-subtle: #62857a;
+	--ambience-hue: 175;
+}

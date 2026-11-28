@@ -1,0 +1,27 @@
+<!--
+  App shell for signed-in pages: content, mini player, tab bar, full-screen
+  player and the shared track action sheet.
+-->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import BottomNav from '#lib/components/layout/BottomNav.svelte';
+	import TrackMenu from '#lib/components/media/TrackMenu.svelte';
+	import MiniPlayer from '#lib/components/player/MiniPlayer.svelte';
+	import NowPlaying from '#lib/components/player/NowPlaying.svelte';
+	import { player } from '#lib/player/player.svelte.ts';
+
+	let { children } = $props();
+
+	onMount(() => {
+		void player.init();
+	});
+</script>
+
+<div class="pb-[calc(var(--nav-h)+var(--mini-h)+var(--safe-b)+1.5rem)]">
+	{@render children()}
+</div>
+
+<MiniPlayer />
+<BottomNav />
+<NowPlaying />
+<TrackMenu />

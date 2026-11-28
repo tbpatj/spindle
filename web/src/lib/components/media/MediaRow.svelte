@@ -1,0 +1,72 @@
+<!--
+  @component
+  The base list item: vinyl · title/subtitle · trailing actions.
+  A link when `href` is set, otherwise a button. TrackRow and the library's
+  playlist rows are built on it.
+-->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import Vinyl from '#lib/components/vinyl/Vinyl.svelte';
+
+	interface Props {
+		title: string;
+		seed?: string;
+		href?: string;
+		onclick?: () => void;
+		highlight?: boolean;
+		spinning?: boolean;
+		vinylSize?: string;
+		/** Content before the title (e.g. a now-playing glyph). */
+		lead?: Snippet;
+		/** Second line; plain text or a snippet. */
+		subtitle?: string | Snippet;
+		trailing?: Snippet;
+	}
+
+	let {
+		title,
+		seed = title,
+		href,
+		onclick,
+		highlight = false,
+		spinning = false,
+		vinylSize = '3.25rem',
+		lead,
+		subtitle,
+		trailing
+	}: Props = $props();
+</script>
+
+<li class="flex items-center gap-3 rounded-card px-4 py-1.5 active:bg-surface/60">
+	<svelte:element
+		this={href ? 'a' : 'button'}
+		{href}
+		type={href ? undefined : 'button'}
+		role={href ? undefined : 'button'}
+		class="flex min-w-0 flex-1 items-center gap-3 text-left"
+		{onclick}
+	>
+		<Vinyl {seed} size={vinylSize} {spinning} />
+		<span class="min-w-0 flex-1">
+			<span
+				class={[
+					'flex items-center gap-1.5 text-[15px] leading-tight font-medium',
+					highlight ? 'text-primary' : 'text-text'
+				]}
+			>
+				{@render lead?.()}
+				<span class="truncate">{title}</span>
+			</span>
+			{#if subtitle}
+				<span class="mt-1 flex items-center gap-1.5 truncate text-[13px] text-muted">
+					{#if typeof subtitle === 'string'}
+						<span class="truncate">{subtitle}</span>
+					{:else}
+						{@render subtitle()}
+					{/if}
+				</span>
+			{/if}
+		</span>
+	</svelte:element>
+	{@render trailing?.()}
+</li>
