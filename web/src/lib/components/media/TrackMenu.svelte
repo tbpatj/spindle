@@ -6,6 +6,8 @@
 	import Heart from '@lucide/svelte/icons/heart';
 	import ListMusic from '@lucide/svelte/icons/list-music';
 	import ListPlus from '@lucide/svelte/icons/list-plus';
+	import UserRound from '@lucide/svelte/icons/user-round';
+	import { goto } from '$app/navigation';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
 	import SheetAction from '#lib/components/ui/SheetAction.svelte';
 	import Vinyl from '#lib/components/vinyl/Vinyl.svelte';
@@ -30,6 +32,11 @@
 		}
 	}
 
+	function goToArtist(id: string) {
+		trackMenu.close();
+		void goto(`/artist/${id}`);
+	}
+
 	const queue = (t: NonNullable<typeof track>) =>
 		run(async () => {
 			await addToQueue(t.uri);
@@ -52,6 +59,13 @@
 			onclick={() => trackMenu.pickPlaylist(track)}
 		/>
 		<SheetAction icon={ListMusic} label="Add to queue" onclick={() => queue(track)} />
+		{#each track.artists.filter((a) => a.id).slice(0, 3) as a (a.id)}
+			<SheetAction
+				icon={UserRound}
+				label={track.artists.length > 1 ? `Go to ${a.name}` : 'Go to artist'}
+				onclick={() => goToArtist(a.id)}
+			/>
+		{/each}
 		<SheetAction
 			icon={Heart}
 			label={isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}

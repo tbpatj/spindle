@@ -1,6 +1,6 @@
 <!--
   @component
-  Meta line, then an optional search slot, shuffle toggle and play/pause.
+  Meta line, then an optional leading slot (search, follow…), shuffle toggle and play/pause.
 -->
 <script lang="ts">
 	import Shuffle from '@lucide/svelte/icons/shuffle';
@@ -12,7 +12,8 @@
 	import type { PlaySource } from '#lib/spotify/types.ts';
 	import { toasts } from '#lib/utils/toast.svelte.ts';
 
-	let { source, meta, search }: { source: PlaySource; meta: string; search?: Snippet } = $props();
+	let { source, meta, leading }: { source: PlaySource; meta?: string; leading?: Snippet } =
+		$props();
 
 	let shuffle = $state(true);
 	const active = $derived(isPlayingFrom(source));
@@ -29,9 +30,9 @@
 </script>
 
 <div class="px-4 pt-5">
-	<p class="text-sm font-medium text-text/90">{meta}</p>
-	<div class="mt-2 flex items-center gap-2">
-		<div class="min-w-0 flex-1">{@render search?.()}</div>
+	{#if meta}<p class="mb-2 text-sm font-medium text-text/90">{meta}</p>{/if}
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">{@render leading?.()}</div>
 		<IconButton
 			icon={Shuffle}
 			label={shuffle ? 'Shuffle on' : 'Shuffle off'}

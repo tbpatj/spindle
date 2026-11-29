@@ -7,6 +7,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import MonitorSpeaker from '@lucide/svelte/icons/monitor-speaker';
 	import { fly } from 'svelte/transition';
+	import { goto } from '$app/navigation';
 	import TrackRow from '#lib/components/media/TrackRow.svelte';
 	import { trackMenu } from '#lib/components/media/track-menu.svelte.ts';
 	import IconButton from '#lib/components/ui/IconButton.svelte';
@@ -14,7 +15,7 @@
 	import { ambienceVars } from '#lib/color/ambience.ts';
 	import { clock } from '#lib/player/clock.svelte.ts';
 	import { player } from '#lib/player/player.svelte.ts';
-	import { artistNames, clockTime } from '#lib/utils/format.ts';
+	import { clockTime } from '#lib/utils/format.ts';
 	import { nowPlaying } from './now-playing';
 	import Transport from './Transport.svelte';
 	import Turntable from './Turntable.svelte';
@@ -22,6 +23,11 @@
 	let scrubMs = $state<number | null>(null);
 
 	const track = $derived(player.track);
+	/** Replaces the overlay's history entry, so Back returns to where you were. */
+	function openArtist(id: string) {
+		if (id) void goto(`/artist/${id}`, { replace: true });
+	}
+
 	const position = $derived(scrubMs ?? player.positionAt(clock.now));
 </script>
 
@@ -52,7 +58,17 @@
 
 			<div class="flex items-end gap-3">
 				<div class="min-w-0 flex-1">
-					<p class="truncate text-sm text-muted">{artistNames(track.artists)}</p>
+					<p class="truncate text-sm text-muted">
+						{#each track.artists as a, i (a.id ?? i)}
+							{#if i > 0},{' '}{/if}<button
+								type="button"
+								class="hover:text-text hover:underline"
+								onclick={() => openArtist(a.id)}
+							>
+								{a.name}
+							</button>
+						{/each}
+					</p>
 					<h2 class="truncate text-[1.9rem] leading-tight font-bold tracking-tight">
 						{track.name}
 					</h2>

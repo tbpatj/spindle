@@ -43,9 +43,12 @@ export async function startFrom(source: PlaySource, { first, shuffle }: StartOpt
 	const lead = first ?? (shuffle ? pickRandom(source.tracks) : source.tracks[0]);
 
 	if (source.kind === 'context') {
-		await remote.play({ deviceId, contextUri: source.uri, offsetUri: lead?.uri });
+		// Artist contexts can't start at a given song; Spotify picks the first.
+		const offsetUri = source.uri.startsWith('spotify:artist:') ? undefined : lead?.uri;
+		await remote.play({ deviceId, contextUri: source.uri, offsetUri });
 		// Applied after play so the device is active; current song stays first.
 		await remote.setShuffle(shuffle, deviceId).catch(() => {});
+		if (!offsetUri) return void setTimeout(() => player.sync(), 800);
 	} else {
 		const rest = source.tracks.filter((t) => t.uri !== lead?.uri);
 		const ordered = shuffle ? shuffled(rest) : rest;

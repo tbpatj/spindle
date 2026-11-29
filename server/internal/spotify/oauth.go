@@ -26,6 +26,7 @@ var Scopes = []string{
 	"playlist-modify-public",
 	"playlist-modify-private",
 	"user-follow-read",
+	"user-follow-modify",
 	"user-read-recently-played",
 	"user-top-read",
 	"user-read-playback-state",

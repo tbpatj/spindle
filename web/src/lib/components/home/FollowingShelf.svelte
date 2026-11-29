@@ -1,7 +1,7 @@
 <!--
   @component
   Explore from accounts you follow: latest releases from followed artists,
-  falling back to the artists themselves (playing an artist plays their mix).
+  plus the artists themselves (tap one to open their page).
 -->
 <script lang="ts">
 	import MediaCard from '#lib/components/media/MediaCard.svelte';
@@ -31,7 +31,7 @@
 {#if artists.length}
 	<Shelf title="Artists you follow">
 		{#each artists as a (a.id)}
-			<MediaCard title={a.name} subtitle="Artist" onclick={() => play(a.uri)} />
+			<MediaCard title={a.name} subtitle="Artist" href="/artist/{a.id}" />
 		{/each}
 	</Shelf>
 {/if}

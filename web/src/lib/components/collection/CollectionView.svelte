@@ -92,7 +92,7 @@
 		spinning={isPlayingFrom(source) && player.isPlaying}
 	/>
 	<CollectionActions {source} {meta}>
-		{#snippet search()}
+		{#snippet leading()}
 			{#if searchable}
 				<SearchField bind:value={query} label="Search {title}" />
 			{/if}

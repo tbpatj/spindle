@@ -17,9 +17,16 @@ class LikedStore {
 		return v;
 	}
 
+	/** Liked status if known, without queueing a lookup. */
+	peek(uri: string): boolean | undefined {
+		return this.#state.get(uri);
+	}
+
 	/** Seed known values (e.g. every track on the Liked Songs page is liked). */
-	seed(uris: string[], liked: boolean) {
-		for (const uri of uris) this.#state.set(uri, liked);
+	seed(uris: string[], liked: boolean, { overwrite = true } = {}) {
+		for (const uri of uris) {
+			if (overwrite || !this.#state.has(uri)) this.#state.set(uri, liked);
+		}
 	}
 
 	async toggle(uri: string) {
