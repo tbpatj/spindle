@@ -28,6 +28,15 @@ func TestFallbackAndCache(t *testing.T) {
 		}
 	}
 
+	// Missing assets (e.g. a script from a previous deploy) must 404, not get the shell.
+	for _, path := range []string{"/_app/immutable/old.js", "/_app/version.json", "/gone.png"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code != 404 || rec.Body.String() == "shell" || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: status=%d body=%q cache=%q", path, rec.Code, rec.Body.String(), rec.Header().Get("Cache-Control"))
+		}
+	}
+
 	// Traversal attempts must never escape dir.
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/../../etc/passwd", nil))

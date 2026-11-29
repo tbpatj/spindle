@@ -5,6 +5,9 @@
 //     one-year immutable cache);
 //   - the service worker and manifest are never cached by HTTP, so updates
 //     roll out immediately;
+//   - a missing asset (anything under /_app/ or with a file extension) is a
+//     real 404, never the shell: serving HTML for a stale script URL after a
+//     deploy breaks module loading and can poison the service worker cache;
 //   - every other path falls back to the app shell (200.html), letting the
 //     client-side router take over.
 package web
@@ -31,6 +34,11 @@ func Handler(dir string) http.Handler {
 			files.ServeHTTP(w, r)
 			return
 		}
+		if isAsset(clean) {
+			w.Header().Set("Cache-Control", "no-store")
+			http.NotFound(w, r)
+			return
+		}
 		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFile(w, r, filepath.Join(dir, shell))
 	})
@@ -49,6 +57,11 @@ func setCacheHeaders(w http.ResponseWriter, p string) {
 	default:
 		h.Set("Cache-Control", "public, max-age=3600")
 	}
+}
+
+// isAsset reports whether p names a static file rather than a client route.
+func isAsset(p string) bool {
+	return strings.HasPrefix(p, "/_app/") || path.Ext(p) != ""
 }
 
 func isFile(p string) bool {

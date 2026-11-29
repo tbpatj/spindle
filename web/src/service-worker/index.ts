@@ -57,7 +57,10 @@ async function cacheFirst(request: Request): Promise<Response> {
 	const cached = await caches.match(request);
 	if (cached) return cached;
 	const response = await fetch(request);
-	if (response.ok && response.type === 'basic') {
+	// Never cache HTML under an asset URL: if a deploy removed the file, a
+	// cached page in its place would break every load until the next deploy.
+	const isHtml = response.headers.get('content-type')?.includes('text/html');
+	if (response.ok && response.type === 'basic' && !isHtml) {
 		const cache = await caches.open(CACHE);
 		void cache.put(request, response.clone());
 	}
