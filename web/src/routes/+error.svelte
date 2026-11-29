@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { IDB_NAME } from '#lib/utils/idb.ts';
 	import { page } from '$app/state';
 	import Vinyl from '#lib/components/vinyl/Vinyl.svelte';
 	import { logout } from '#lib/spotify/token.ts';
@@ -24,6 +25,7 @@
 			await Promise.all(regs.map((r) => r.unregister()));
 			const keys = (await caches?.keys()) ?? [];
 			await Promise.all(keys.map((k) => caches.delete(k)));
+			indexedDB?.deleteDatabase(IDB_NAME);
 			await logout();
 		} catch {
 			// Keep going: a hard reload still helps.

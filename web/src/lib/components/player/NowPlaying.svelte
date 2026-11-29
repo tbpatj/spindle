@@ -73,7 +73,7 @@
 						{track.name}
 					</h2>
 				</div>
-				<LikeButton uri={track.uri} />
+				<LikeButton uri={track.uri} {track} />
 			</div>
 
 			<div class="mt-3 mb-4 flex justify-between text-xs text-muted tabular-nums">

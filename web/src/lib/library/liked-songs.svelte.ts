@@ -1,38 +1,57 @@
 /**
- * Every liked song, fetched once per session on demand. Spotify can't filter
- * Liked Songs by artist, so artist pages scan this list instead.
+ * Every liked song, kept on the device (IndexedDB) and synced incrementally.
+ * Spotify can't filter Liked Songs by artist, so artist pages scan this list.
+ *
+ * - First run on a device: fetch every page (50 songs each) and save.
+ * - Later runs: show the saved list at once, then fetch from the top (Spotify
+ *   lists newest first) until reaching a song we already have, usually one
+ *   request. If Spotify's total doesn't add up (songs unliked elsewhere),
+ *   rescan in the background and swap the list in when done.
+ * - Likes and unlikes made in Spindle update the saved list directly.
  */
 import { getLikedTracks } from '#lib/spotify/library.ts';
 import type { Track } from '#lib/spotify/types.ts';
+import { idbGet, idbSet } from '#lib/utils/idb.ts';
 import { liked } from './liked.svelte';
-import { Paginator } from './paginator.svelte';
 
-let pager = $state<Paginator<Track> | null>(null);
+const VERSION = 1;
+/** Give up on an incremental sync after this many new songs and rescan instead. */
+const MAX_INCREMENTAL = 500;
 
-export const likedSongs = {
-	get items(): Track[] {
-		return pager?.items ?? [];
-	},
-	get done(): boolean {
-		return pager?.done ?? false;
-	},
+interface Saved {
+	v: number;
+	total: number;
+	tracks: Track[];
+}
 
-	/** Fetch every page (cached; concurrent callers share the requests). */
-	async loadAll(): Promise<void> {
-		pager ??= new Paginator((offset) => getLikedTracks(offset));
-		const current = pager;
-		await current.loadAll();
-		if (current.error) {
-			pager = null; // next call retries from scratch
-			throw new Error(current.error);
+class LikedSongs {
+	items = $state.raw<Track[]>([]);
+	/** True once `items` is the whole library (from the device or a full scan). */
+	loaded = $state(false);
+
+	#total = 0;
+	#key = '';
+	#ready: Promise<void> | null = null;
+
+	constructor() {
+		liked.onChange((uri, isLiked, track) => this.changed(uri, isLiked, track));
+	}
+
+	/**
+	 * Load the library for `userId` once per session. Resolves as soon as a
+	 * complete list is available; the network sync may still be running.
+	 */
+	ensure(userId: string): Promise<void> {
+		if (this.#key !== `liked:${userId}`) {
+			this.#key = `liked:${userId}`;
+			this.#ready = null;
 		}
-		// Don't override hearts toggled this session while the list was loading.
-		liked.seed(
-			current.items.map((t) => t.uri),
-			true,
-			{ overwrite: false }
-		);
-	},
+		this.#ready ??= this.#init().catch((e) => {
+			this.#ready = null; // next call retries
+			throw e;
+		});
+		return this.#ready;
+	}
 
 	/** Liked songs by `artistId`, minus any unliked since they were fetched. */
 	byArtist(artistId: string): Track[] {
@@ -40,4 +59,85 @@ export const likedSongs = {
 			(t) => t.artists.some((a) => a.id === artistId) && liked.peek(t.uri) !== false
 		);
 	}
-};
+
+	/** Keep the saved list in step with likes made in Spindle. */
+	changed(uri: string, isLiked: boolean, track?: Track) {
+		if (!this.loaded) return;
+		const had = this.items.some((t) => t.uri === uri);
+		if (isLiked && !had && track)
+			this.#set([$state.snapshot(track), ...this.items], this.#total + 1);
+		else if (!isLiked && had)
+			this.#set(
+				this.items.filter((t) => t.uri !== uri),
+				this.#total - 1
+			);
+	}
+
+	async #init() {
+		const saved = await idbGet<Saved>(this.#key);
+		if (saved?.v === VERSION && Array.isArray(saved.tracks)) {
+			this.#apply(saved.tracks, saved.total);
+			void this.#sync().catch(() => {});
+			return;
+		}
+		const all = await this.#scan();
+		this.#set(all.tracks, all.total);
+	}
+
+	/** Fetch new songs from the top until one we already have. */
+	async #sync() {
+		const known = new Set(this.items.map((t) => t.uri));
+		const fresh: Track[] = [];
+		let offset = 0;
+		let total = this.#total;
+		for (;;) {
+			const page = await getLikedTracks(offset);
+			total = page.total;
+			const at = page.items.findIndex((t) => known.has(t.uri));
+			fresh.push(...(at < 0 ? page.items : page.items.slice(0, at)));
+			if (at >= 0 || !page.next || !page.fetched) break;
+			offset += page.fetched;
+			if (offset >= MAX_INCREMENTAL) return this.#rescan();
+		}
+		if (total !== this.#total + fresh.length) return this.#rescan();
+		if (fresh.length) this.#set([...fresh, ...this.items], total);
+	}
+
+	async #rescan() {
+		const all = await this.#scan();
+		this.#set(all.tracks, all.total);
+	}
+
+	async #scan(): Promise<{ tracks: Track[]; total: number }> {
+		const tracks: Track[] = [];
+		let offset = 0;
+		let total = 0;
+		for (;;) {
+			const page = await getLikedTracks(offset);
+			tracks.push(...page.items);
+			total = page.total;
+			if (!page.next || !page.fetched) break;
+			offset += page.fetched;
+		}
+		return { tracks, total };
+	}
+
+	#set(tracks: Track[], total: number) {
+		this.#apply(tracks, total);
+		void idbSet(this.#key, { v: VERSION, total, tracks } satisfies Saved);
+	}
+
+	#apply(tracks: Track[], total: number) {
+		this.items = tracks;
+		this.#total = total;
+		this.loaded = true;
+		// Don't override hearts toggled this session.
+		liked.seed(
+			tracks.map((t) => t.uri),
+			true,
+			{ overwrite: false }
+		);
+	}
+}
+
+export const likedSongs = new LikedSongs();

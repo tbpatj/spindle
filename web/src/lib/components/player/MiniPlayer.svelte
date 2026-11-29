@@ -48,7 +48,7 @@
 						{#if remoteDevice}<span class="text-primary">· {remoteDevice}</span>{/if}
 					</p>
 				</div>
-				<LikeButton uri={track.uri} size="sm" />
+				<LikeButton uri={track.uri} {track} size="sm" />
 				<IconButton
 					icon={player.isPlaying ? Pause : Play}
 					label={player.isPlaying ? 'Pause' : 'Play'}

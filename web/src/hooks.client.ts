@@ -1,5 +1,5 @@
 import type { HandleClientError } from '@sveltejs/kit/hooks';
-import { ApiError } from '#lib/spotify/client.ts';
+import { describe, report } from '#lib/utils/report.ts';
 
 /**
  * In production SvelteKit hides unexpected errors behind "Internal Error".
@@ -17,21 +17,3 @@ export const handleError: HandleClientError = (caught) => {
 	report({ kind: 'unknown', path, message });
 	return { message };
 };
-
-function describe(error: unknown): string {
-	if (error instanceof ApiError) return `Spotify ${error.status}: ${error.message}`;
-	if (error instanceof Error) return `${error.name}: ${error.message}`;
-	return String(error);
-}
-
-/** Best-effort: the server logs it as `client error` (see `fly logs`). */
-function report(body: Record<string, unknown>): void {
-	try {
-		const data = JSON.stringify({ ...body, ua: navigator.userAgent }).slice(0, 4000);
-		void fetch('/api/client-error', { method: 'POST', body: data, keepalive: true }).catch(
-			() => {}
-		);
-	} catch {
-		// Reporting is best-effort.
-	}
-}

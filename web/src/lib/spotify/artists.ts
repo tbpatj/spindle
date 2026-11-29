@@ -4,7 +4,7 @@
  * GET /artists/{id}/albums, and search. Top tracks were removed, so "Popular"
  * comes from a track search for the artist, which Spotify ranks by popularity.
  */
-import { ApiError, api } from './client';
+import { api } from './client';
 import * as n from './normalize';
 import { SEARCH_PAGE } from './search';
 import type { Artist, Image, Track } from './types';
@@ -26,8 +26,10 @@ export interface Album {
 	total: number;
 }
 
+/** Spotify's documented maximum page size for artist albums (2026). */
+const ALBUMS_PAGE = 10;
 /** Releases fetched at most, so prolific artists don't cost dozens of requests. */
-const MAX_ALBUMS = 200;
+const MAX_ALBUMS = 100;
 
 export async function getArtist(id: string): Promise<ArtistDetail> {
 	const raw = await api<any>(`/artists/${encodeURIComponent(id)}`);
@@ -57,28 +59,22 @@ export async function getPopularTracks(artist: Artist, max = 10): Promise<Track[
 
 /** Albums and singles, newest first. */
 export async function getArtistAlbums(id: string): Promise<Album[]> {
-	const path = `/artists/${encodeURIComponent(id)}/albums`;
-	let limit = 50;
-	let offset = 0;
-	const out: Album[] = [];
-	while (out.length < MAX_ALBUMS) {
-		let raw: any;
-		try {
-			raw = await api<any>(path, { query: { include_groups: 'album,single', limit, offset } });
-		} catch (e) {
-			// Some apps get a lower page-size cap; retry once with a smaller page.
-			if (e instanceof ApiError && e.status === 400 && limit > 10) {
-				limit = 10;
-				continue;
-			}
-			throw e;
-		}
-		const items: any[] = raw?.items ?? [];
-		out.push(...items.filter((a) => a?.id).map(album));
-		offset += items.length;
-		if (!raw?.next || !items.length) break;
-	}
-	return out.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
+	const fetchPage = (offset: number) =>
+		api<any>(`/artists/${encodeURIComponent(id)}/albums`, {
+			query: { include_groups: 'album,single', limit: ALBUMS_PAGE, offset }
+		});
+	// The first page says how many there are; fetch the rest in parallel.
+	const first = await fetchPage(0);
+	const total = Math.min(first?.total ?? 0, MAX_ALBUMS);
+	const offsets: number[] = [];
+	for (let o = ALBUMS_PAGE; o < total; o += ALBUMS_PAGE) offsets.push(o);
+	const rest = await Promise.all(offsets.map(fetchPage));
+	const seen = new Set<string>();
+	return [first, ...rest]
+		.flatMap((page) => (page?.items ?? []) as any[])
+		.filter((a) => a?.id && !seen.has(a.id) && seen.add(a.id))
+		.map(album)
+		.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
 }
 
 function album(raw: any): Album {

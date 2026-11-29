@@ -70,7 +70,7 @@
 			icon={Heart}
 			label={isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
 			onclick={() =>
-				run(() => liked.toggle(track.uri), isLiked ? 'Removed from Liked Songs' : 'Saved')}
+				run(() => liked.toggle(track.uri, track), isLiked ? 'Removed from Liked Songs' : 'Saved')}
 		/>
 	{/if}
 </Sheet>

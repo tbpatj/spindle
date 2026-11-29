@@ -5,6 +5,7 @@
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import ArtistAvatar from '#lib/components/artist/ArtistAvatar.svelte';
 	import ArtistHero from '#lib/components/artist/ArtistHero.svelte';
 	import AlbumRow from '#lib/components/artist/AlbumRow.svelte';
@@ -42,7 +43,8 @@
 	const listSource = $derived<PlaySource>({ kind: 'tracks', tracks: data.popular });
 
 	onMount(() => {
-		likedSongs.loadAll().catch(() => {});
+		// Background: from the device when saved, else a one-time full scan.
+		likedSongs.ensure(page.data.me.id).catch(() => {});
 	});
 
 	async function toggleFollow() {
@@ -93,7 +95,7 @@
 			<span class="min-w-0 flex-1">
 				<span class="block text-[15px] font-medium">Liked songs</span>
 				<span class="mt-0.5 block truncate text-[13px] text-muted">
-					{plural(likedByArtist.length, 'song')}{likedSongs.done ? '' : '+'} • {artist.name}
+					{plural(likedByArtist.length, 'song')} • {artist.name}
 				</span>
 			</span>
 			<ChevronRight size={20} class="text-muted" />
@@ -137,7 +139,11 @@
 		</section>
 	{/if}
 
-	{#if !data.popular.length && !data.albums.length}
+	{#if data.albumsError}
+		<p class="mt-6 px-4 text-center text-sm text-danger">
+			Couldn't load albums. {data.albumsError}
+		</p>
+	{:else if !data.popular.length && !data.albums.length}
 		<p class="px-4 py-10 text-center text-sm text-muted">Nothing to show for this artist yet.</p>
 	{/if}
 </div>

@@ -4,11 +4,15 @@
  */
 import { SvelteMap } from 'svelte/reactivity';
 import { checkSaved, save, unsave } from '#lib/spotify/library.ts';
+import type { Track } from '#lib/spotify/types.ts';
+
+type Listener = (uri: string, liked: boolean, track?: Track) => void;
 
 class LikedStore {
 	#state = new SvelteMap<string, boolean>();
 	#pending = new Set<string>();
 	#timer: ReturnType<typeof setTimeout> | null = null;
+	#listeners = new Set<Listener>();
 
 	/** Liked status, or undefined while unknown. Queues a lookup if needed. */
 	get(uri: string): boolean | undefined {
@@ -29,7 +33,13 @@ class LikedStore {
 		}
 	}
 
-	async toggle(uri: string) {
+	/** Called after each successful like/unlike made in the app. */
+	onChange(fn: Listener) {
+		this.#listeners.add(fn);
+	}
+
+	/** Pass `track` when known, so lists that cache whole tracks can add it. */
+	async toggle(uri: string, track?: Track) {
 		const next = !this.#state.get(uri);
 		this.#state.set(uri, next);
 		try {
@@ -38,6 +48,7 @@ class LikedStore {
 			this.#state.set(uri, !next);
 			throw e;
 		}
+		for (const fn of this.#listeners) fn(uri, next, track);
 	}
 
 	#queue(uri: string) {

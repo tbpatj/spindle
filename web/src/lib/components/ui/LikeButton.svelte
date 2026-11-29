@@ -5,17 +5,22 @@
 <script lang="ts">
 	import Heart from '@lucide/svelte/icons/heart';
 	import { liked } from '#lib/library/liked.svelte.ts';
+	import type { Track } from '#lib/spotify/types.ts';
 	import { toasts } from '#lib/utils/toast.svelte.ts';
 	import IconButton from './IconButton.svelte';
 
-	let { uri, size = 'md' }: { uri: string; size?: 'sm' | 'md' | 'lg' } = $props();
+	let {
+		uri,
+		track,
+		size = 'md'
+	}: { uri: string; track?: Track; size?: 'sm' | 'md' | 'lg' } = $props();
 
 	const isLiked = $derived(liked.get(uri) ?? false);
 
 	async function toggle(e: MouseEvent) {
 		e.stopPropagation();
 		try {
-			await liked.toggle(uri);
+			await liked.toggle(uri, track);
 			toasts.show(isLiked ? 'Added to Liked Songs' : 'Removed from Liked Songs');
 		} catch (err) {
 			toasts.error(err);
