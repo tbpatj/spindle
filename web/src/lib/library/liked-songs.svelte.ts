@@ -2,12 +2,14 @@
  * Every liked song, kept on the device (IndexedDB) and synced incrementally.
  * Spotify can't filter Liked Songs by artist, so artist pages scan this list.
  *
- * - First run on a device: fetch every page (50 songs each) and save.
- * - Later runs: show the saved list at once, then fetch from the top (Spotify
- *   lists newest first) until reaching a song we already have, usually one
- *   request. If Spotify's total doesn't add up (songs unliked elsewhere),
- *   rescan in the background and swap the list in when done.
- * - Likes and unlikes made in Spindle update the saved list directly.
+ * Only opening the Liked Songs page talks to Spotify:
+ * - The first time: the page loads every page of songs and saves them (adopt).
+ * - Later: the saved list shows at once, then a sync fetches from the top
+ *   (Spotify lists newest first) until reaching a song we already have,
+ *   usually one request. If Spotify's total doesn't add up (songs unliked
+ *   elsewhere), it rescans in the background.
+ * Other pages (artists) only read what is saved and never fetch.
+ * Likes and unlikes made in Spindle update the saved list directly.
  */
 import { getLikedTracks } from '#lib/spotify/library.ts';
 import type { Track } from '#lib/spotify/types.ts';
@@ -35,45 +37,39 @@ class LikedSongs {
 	loaded = $state(false);
 
 	#total = 0;
-	#ready: Promise<void> | null = null;
+	#reading: Promise<Saved | undefined> | null = null;
+	#synced = false;
 
 	constructor() {
-		liked.onChange((uri, isLiked, track) => this.changed(uri, isLiked, track));
+		liked.onChange((uri, isLiked, track) => void this.changed(uri, isLiked, track));
 	}
 
 	/**
-	 * Load the library once per session. Resolves as soon as a complete list
-	 * is available; the network sync may still be running.
+	 * Use the saved library if this device has one. Resolves false when there
+	 * is none, without fetching. `sync` (the Liked Songs page only) also checks
+	 * Spotify for changes, once per session.
 	 */
-	ensure(): Promise<void> {
-		this.#ready ??= this.#init().catch((e) => {
-			this.#ready = null; // next call retries
-			throw e;
-		});
-		return this.#ready;
-	}
-
-	/**
-	 * Use the saved library if this device has one (then sync in the
-	 * background). Resolves false when there is none, without scanning.
-	 */
-	async fromDevice(): Promise<boolean> {
-		if (this.loaded) return true;
-		const saved = await this.#load();
-		if (saved?.v !== VERSION || !Array.isArray(saved.tracks)) return false;
-		this.#ready ??= Promise.resolve().then(() => {
-			this.#apply(saved.tracks, saved.total);
-			void this.#sync().catch(() => {});
-		});
-		await this.#ready;
+	async fromDevice({ sync = false } = {}): Promise<boolean> {
+		if (!this.loaded) {
+			this.#reading ??= this.#load();
+			const saved = await this.#reading;
+			if (saved?.v !== VERSION || !Array.isArray(saved.tracks)) {
+				this.#reading = null;
+				return false;
+			}
+			if (!this.loaded) this.#apply(saved.tracks, saved.total);
+		}
+		if (sync && !this.#synced) {
+			this.#synced = true;
+			void this.#sync().catch(() => (this.#synced = false));
+		}
 		return true;
 	}
 
-	/** Take a complete list fetched elsewhere (the Liked Songs page) as a full scan. */
+	/** Take the complete list the Liked Songs page fetched as the saved library. */
 	adopt(tracks: Track[], total: number) {
-		if (this.loaded) return;
+		this.#synced = true;
 		this.#set(tracks, total);
-		this.#ready ??= Promise.resolve();
 	}
 
 	/** Liked songs by `artistId`, minus any unliked since they were fetched. */
@@ -83,28 +79,23 @@ class LikedSongs {
 		);
 	}
 
-	/** Keep the saved list in step with likes made in Spindle. */
-	changed(uri: string, isLiked: boolean, track?: Track) {
-		if (!this.loaded) return;
+	/**
+	 * Keep the saved list in step with likes made in Spindle. Reads the saved
+	 * copy from the device first if needed (no Spotify request); with nothing
+	 * saved yet there is nothing to update, and the first full load will
+	 * include the change.
+	 */
+	async changed(uri: string, isLiked: boolean, track?: Track) {
+		if (!(await this.fromDevice())) return;
 		const had = this.items.some((t) => t.uri === uri);
-		if (isLiked && !had && track)
+		if (isLiked && !had && track) {
 			this.#set([$state.snapshot(track), ...this.items], this.#total + 1);
-		else if (!isLiked && had)
+		} else if (!isLiked && had) {
 			this.#set(
 				this.items.filter((t) => t.uri !== uri),
 				this.#total - 1
 			);
-	}
-
-	async #init() {
-		const saved = await this.#load();
-		if (saved?.v === VERSION && Array.isArray(saved.tracks)) {
-			this.#apply(saved.tracks, saved.total);
-			void this.#sync().catch(() => {});
-			return;
 		}
-		const all = await this.#scan();
-		this.#set(all.tracks, all.total);
 	}
 
 	/** The saved list, moving one saved under an older per-user key ("liked:<id>"). */

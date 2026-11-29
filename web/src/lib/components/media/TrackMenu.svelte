@@ -69,8 +69,11 @@
 		<SheetAction
 			icon={Heart}
 			label={isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
-			onclick={() =>
-				run(() => liked.toggle(track.uri, track), isLiked ? 'Removed from Liked Songs' : 'Saved')}
+			onclick={() => {
+				// run() closes the menu, which clears `track`: capture it first.
+				const t = track;
+				run(() => liked.toggle(t.uri, t), isLiked ? 'Removed from Liked Songs' : 'Saved');
+			}}
 		/>
 	{/if}
 </Sheet>

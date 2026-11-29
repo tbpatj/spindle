@@ -42,8 +42,8 @@
 	const listSource = $derived<PlaySource>({ kind: 'tracks', tracks: data.popular });
 
 	onMount(() => {
-		// Background: from the device when saved, else a one-time full scan.
-		likedSongs.ensure().catch(() => {});
+		// Saved liked songs only (no requests): Liked Songs loads them the first time.
+		void likedSongs.fromDevice();
 	});
 
 	async function toggleFollow() {

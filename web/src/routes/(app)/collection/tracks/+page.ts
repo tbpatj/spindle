@@ -4,6 +4,6 @@ import type { PageLoad } from './$types';
 
 export const load: PageLoad = async () => {
 	// Saved on the device after the first full load; synced in the background.
-	if (await likedSongs.fromDevice()) return { first: null };
+	if (await likedSongs.fromDevice({ sync: true })) return { first: null };
 	return { first: await getLikedTracks() };
 };
