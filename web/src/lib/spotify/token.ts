@@ -38,5 +38,10 @@ async function fetchToken(): Promise<string> {
 
 export async function logout(): Promise<void> {
 	cached = null;
+	try {
+		localStorage.removeItem('spindle:me'); // saved profile (see (app)/+layout.ts)
+	} catch {
+		// No storage.
+	}
 	await fetch('/api/auth/logout', { method: 'POST' });
 }
