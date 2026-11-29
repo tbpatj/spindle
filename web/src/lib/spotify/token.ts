@@ -1,3 +1,5 @@
+import { clearSavedPlaylists } from '#lib/library/playlist-cache.ts';
+import { OWNER_GUESS_KEY } from '#lib/library/owner.ts';
 import { idbDelete } from '#lib/utils/idb.ts';
 
 /**
@@ -40,12 +42,13 @@ async function fetchToken(): Promise<string> {
 
 export async function logout(): Promise<void> {
 	cached = null;
-	// Per-account data saved on the device (see (app)/+layout.ts, liked-songs).
+	// Per-account data saved on the device: profile, liked library, playlists.
 	try {
 		localStorage.removeItem('spindle:me');
+		localStorage.removeItem(OWNER_GUESS_KEY);
 	} catch {
 		// No storage.
 	}
-	await idbDelete('liked');
+	await Promise.all([idbDelete('liked'), clearSavedPlaylists()]);
 	await fetch('/api/auth/logout', { method: 'POST' });
 }

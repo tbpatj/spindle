@@ -4,6 +4,7 @@
  */
 import { getMyPlaylists } from '#lib/spotify/library.ts';
 import type { PlaylistSummary } from '#lib/spotify/types.ts';
+import { isMine, rememberOwner } from './owner';
 
 class MyPlaylists {
 	items = $state<PlaylistSummary[]>([]);
@@ -36,8 +37,8 @@ class MyPlaylists {
 				offset = page.offset + page.fetched;
 				if (!page.next || page.fetched === 0) break;
 			}
-			const owner = meId || likelyOwner(all);
-			this.items = all.filter((p) => p.ownerId === owner || p.collaborative);
+			rememberOwner(all);
+			this.items = all.filter((p) => isMine(p, meId));
 		} finally {
 			this.loading = false;
 		}
@@ -45,10 +46,3 @@ class MyPlaylists {
 }
 
 export const myPlaylists = new MyPlaylists();
-
-/** Without the profile, assume the user is whoever owns most of their library. */
-function likelyOwner(playlists: PlaylistSummary[]): string {
-	const counts = new Map<string, number>();
-	for (const p of playlists) counts.set(p.ownerId, (counts.get(p.ownerId) ?? 0) + 1);
-	return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
-}

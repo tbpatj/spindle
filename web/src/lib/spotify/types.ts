@@ -38,6 +38,8 @@ export interface PlaylistSummary {
 	ownerName: string;
 	ownerId: string;
 	collaborative: boolean;
+	/** Changes whenever the playlist is edited; '' when Spotify omits it. */
+	snapshotId: string;
 	total: number;
 }
 

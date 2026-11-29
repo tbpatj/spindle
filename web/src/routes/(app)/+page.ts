@@ -1,6 +1,7 @@
 import { getLatestReleases } from '#lib/spotify/discover.ts';
 import { getFollowedArtists, getMyPlaylists, getRecentlyPlayed } from '#lib/spotify/library.ts';
 import { RateLimitError } from '#lib/spotify/rate-limit.svelte.ts';
+import { rememberOwner } from '#lib/library/owner.ts';
 import type { PlaylistSummary } from '#lib/spotify/types.ts';
 import type { PageLoad } from './$types';
 
@@ -19,6 +20,7 @@ async function fetchHome() {
 	let playlists: PlaylistSummary[] = [];
 	try {
 		playlists = (await getMyPlaylists(0, 50)).items;
+		rememberOwner(playlists);
 	} catch (e) {
 		// Rate limited: render what we can (the banner explains why it's empty).
 		if (!(e instanceof RateLimitError)) throw e;

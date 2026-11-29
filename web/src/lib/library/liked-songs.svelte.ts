@@ -53,6 +53,29 @@ class LikedSongs {
 		return this.#ready;
 	}
 
+	/**
+	 * Use the saved library if this device has one (then sync in the
+	 * background). Resolves false when there is none, without scanning.
+	 */
+	async fromDevice(): Promise<boolean> {
+		if (this.loaded) return true;
+		const saved = await this.#load();
+		if (saved?.v !== VERSION || !Array.isArray(saved.tracks)) return false;
+		this.#ready ??= Promise.resolve().then(() => {
+			this.#apply(saved.tracks, saved.total);
+			void this.#sync().catch(() => {});
+		});
+		await this.#ready;
+		return true;
+	}
+
+	/** Take a complete list fetched elsewhere (the Liked Songs page) as a full scan. */
+	adopt(tracks: Track[], total: number) {
+		if (this.loaded) return;
+		this.#set(tracks, total);
+		this.#ready ??= Promise.resolve();
+	}
+
 	/** Liked songs by `artistId`, minus any unliked since they were fetched. */
 	byArtist(artistId: string): Track[] {
 		return this.items.filter(

@@ -98,7 +98,7 @@
 			<h3 class="px-4 pb-2 text-lg font-bold">Up next</h3>
 			{#if player.upNext.length}
 				<ul>
-					{#each player.upNext as queued, i (queued.uri + i)}
+					{#each player.upNext as queued, i (`${i}:${queued.uri}`)}
 						<TrackRow track={queued} queued onmore={(t) => trackMenu.open(t)} />
 					{/each}
 				</ul>

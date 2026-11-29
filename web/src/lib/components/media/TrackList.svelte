@@ -36,7 +36,7 @@
 </script>
 
 <ul class="flex flex-col">
-	{#each tracks as track, i (track.uri + i)}
+	{#each tracks as track, i (`${i}:${track.uri}`)}
 		<TrackRow
 			{track}
 			{showLiked}
