@@ -8,6 +8,7 @@ export class Paginator<T> {
 	error = $state<string | null>(null);
 	done = $state(false);
 	#offset = 0;
+	#inflight: Promise<void> | null = null;
 	#fetchPage: (offset: number) => Promise<Page<T>>;
 
 	constructor(fetchPage: (offset: number) => Promise<Page<T>>, first?: Page<T>) {
@@ -15,8 +16,18 @@ export class Paginator<T> {
 		if (first) this.#append(first);
 	}
 
-	async more() {
-		if (this.loading || this.done) return;
+	more(): Promise<void> {
+		if (this.done) return Promise.resolve();
+		this.#inflight ??= this.#load().finally(() => (this.#inflight = null));
+		return this.#inflight;
+	}
+
+	/** Fetch every remaining page (stops on error). */
+	async loadAll() {
+		while (!this.done && !this.error) await this.more();
+	}
+
+	async #load() {
 		this.loading = true;
 		try {
 			this.#append(await this.#fetchPage(this.#offset));

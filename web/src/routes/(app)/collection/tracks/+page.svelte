@@ -24,4 +24,11 @@
 
 <svelte:head><title>Liked Songs · Spindle</title></svelte:head>
 
-<CollectionView title="Liked Songs" seed="Liked Songs" owner={data.me.name} {tracks} {source} />
+<CollectionView
+	title="Liked Songs"
+	seed="Liked Songs"
+	owner={data.me.name}
+	{tracks}
+	{source}
+	searchable
+/>

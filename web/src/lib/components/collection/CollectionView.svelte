@@ -4,8 +4,10 @@
   header, actions and the track list. Pages only supply data.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import TopBar from '#lib/components/layout/TopBar.svelte';
 	import TrackList from '#lib/components/media/TrackList.svelte';
+	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import { ambienceVars } from '#lib/color/ambience.ts';
 	import type { Paginator } from '#lib/library/paginator.svelte.ts';
 	import { isPlayingFrom } from '#lib/player/queue.ts';
@@ -24,6 +26,8 @@
 		description?: string;
 		owner?: string;
 		showLiked?: boolean;
+		/** Show a search field that filters the list (loads every page on first use). */
+		searchable?: boolean;
 	}
 
 	let {
@@ -34,10 +38,34 @@
 		kind = 'Playlist',
 		description,
 		owner,
-		showLiked
+		showLiked,
+		searchable = false
 	}: Props = $props();
 
 	let scrollY = $state(0);
+	let query = $state('');
+
+	const terms = $derived(normalize(query).split(/\s+/).filter(Boolean));
+	const visible = $derived(
+		terms.length ? tracks.items.filter((t) => matches(t, terms)) : tracks.items
+	);
+
+	// Spotify has no "search my library" endpoint, so fetch the rest to search it all.
+	$effect(() => {
+		if (terms.length) untrack(() => void tracks.loadAll());
+	});
+
+	function matches(t: Track, words: string[]): boolean {
+		const haystack = normalize([t.name, t.album.name, ...t.artists.map((a) => a.name)].join(' '));
+		return words.every((w) => haystack.includes(w));
+	}
+
+	function normalize(s: string): string {
+		return s
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.toLowerCase();
+	}
 
 	const meta = $derived.by(() => {
 		const loaded = tracks.items;
@@ -63,15 +91,24 @@
 		{owner}
 		spinning={isPlayingFrom(source) && player.isPlaying}
 	/>
-	<CollectionActions {source} {meta} />
+	<CollectionActions {source} {meta}>
+		{#snippet search()}
+			{#if searchable}
+				<SearchField bind:value={query} label="Search {title}" />
+			{/if}
+		{/snippet}
+	</CollectionActions>
 	<div class="mt-2">
 		<TrackList
-			tracks={tracks.items}
+			tracks={visible}
 			{source}
 			{showLiked}
 			loading={tracks.loading}
-			onmore={tracks.done ? undefined : () => tracks.more()}
+			onmore={tracks.done || terms.length ? undefined : () => tracks.more()}
 		/>
+		{#if terms.length && !visible.length && !tracks.loading}
+			<p class="px-4 py-8 text-center text-sm text-muted">No songs match “{query.trim()}”.</p>
+		{/if}
 		{#if tracks.error}
 			<p class="px-4 py-6 text-center text-sm text-danger">{tracks.error}</p>
 		{/if}
