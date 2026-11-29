@@ -5,6 +5,7 @@
 <script lang="ts">
 	import Heart from '@lucide/svelte/icons/heart';
 	import ListMusic from '@lucide/svelte/icons/list-music';
+	import ListPlus from '@lucide/svelte/icons/list-plus';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
 	import SheetAction from '#lib/components/ui/SheetAction.svelte';
 	import Vinyl from '#lib/components/vinyl/Vinyl.svelte';
@@ -13,6 +14,7 @@
 	import { addToQueue } from '#lib/spotify/player.ts';
 	import { artistNames } from '#lib/utils/format.ts';
 	import { toasts } from '#lib/utils/toast.svelte.ts';
+	import PlaylistPicker from './PlaylistPicker.svelte';
 	import { trackMenu } from './track-menu.svelte';
 
 	const track = $derived(trackMenu.track);
@@ -44,6 +46,11 @@
 				<p class="truncate text-sm text-muted">{artistNames(track.artists)}</p>
 			</div>
 		</div>
+		<SheetAction
+			icon={ListPlus}
+			label="Add to playlist"
+			onclick={() => trackMenu.pickPlaylist(track)}
+		/>
 		<SheetAction icon={ListMusic} label="Add to queue" onclick={() => queue(track)} />
 		<SheetAction
 			icon={Heart}
@@ -53,3 +60,5 @@
 		/>
 	{/if}
 </Sheet>
+
+<PlaylistPicker />

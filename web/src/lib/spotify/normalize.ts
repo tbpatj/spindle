@@ -44,6 +44,8 @@ export function playlist(raw: Raw): PlaylistSummary {
 		description: stripHtml(raw.description ?? ''),
 		images: images(raw.images),
 		ownerName: raw.owner?.display_name ?? raw.owner?.id ?? '',
+		ownerId: raw.owner?.id ?? '',
+		collaborative: !!raw.collaborative,
 		total: typeof items?.total === 'number' ? items.total : 0
 	};
 }

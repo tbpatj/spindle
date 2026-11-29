@@ -6,7 +6,11 @@
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 
-	let { value = $bindable(''), label }: { value?: string; label: string } = $props();
+	let {
+		value = $bindable(''),
+		label,
+		placeholder = 'Search'
+	}: { value?: string; label: string; placeholder?: string } = $props();
 
 	let input: HTMLInputElement;
 </script>
@@ -17,7 +21,7 @@
 		bind:this={input}
 		bind:value
 		type="search"
-		placeholder="Search"
+		{placeholder}
 		aria-label={label}
 		enterkeyhint="search"
 		autocomplete="off"

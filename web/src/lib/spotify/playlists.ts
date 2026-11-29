@@ -19,3 +19,7 @@ export async function getPlaylistTracks(
 	});
 	return n.page(raw, n.wrappedTrack);
 }
+
+export function addToPlaylist(id: string, uris: string[]): Promise<void> {
+	return api(`/playlists/${encodeURIComponent(id)}/items`, { method: 'POST', body: { uris } });
+}

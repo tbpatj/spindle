@@ -36,6 +36,8 @@ export interface PlaylistSummary {
 	description: string;
 	images: Image[];
 	ownerName: string;
+	ownerId: string;
+	collaborative: boolean;
 	total: number;
 }
 
