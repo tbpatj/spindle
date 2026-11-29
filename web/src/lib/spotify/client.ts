@@ -59,9 +59,11 @@ async function send<T>(
 	if (res.status === 401 && !retried) return send<T>(url, opts, true, true);
 	if (res.status === 401) throw new AuthError('Spotify rejected the session');
 	if (res.status === 429 && opts.ownQuota) {
+		void logRateLimit(url, res.clone());
 		throw new ApiError(429, await errorMessage(res));
 	}
 	if (res.status === 429) {
+		void logRateLimit(url, res.clone());
 		const until = rateLimit.hit(res.headers.get('Retry-After'));
 		const wait = until - Date.now();
 		if (retried || wait > MAX_INLINE_WAIT_MS) rateLimit.check();
@@ -100,4 +102,31 @@ async function errorMessage(res: Response): Promise<string> {
 	} catch {
 		return res.statusText;
 	}
+}
+
+/**
+ * Record which request Spotify actually refused: the pause that follows
+ * blocks requests inside the app, so they never show in the network tab.
+ * Logged to the console and to the server (`fly logs`, "client error").
+ */
+async function logRateLimit(url: string, res: Response) {
+	let reason: string | undefined;
+	try {
+		reason = (await res.json())?.error?.reason;
+	} catch {
+		// No JSON body.
+	}
+	const info = {
+		kind: 'rate-limit',
+		endpoint: new URL(url).pathname.replace(/^\/v1/, ''),
+		reason: reason ?? null,
+		retryAfter: res.headers.get('Retry-After'),
+		page: location.pathname
+	};
+	console.warn('[spindle] Spotify 429', info);
+	fetch('/api/client-error', {
+		method: 'POST',
+		body: JSON.stringify({ ...info, ua: navigator.userAgent }),
+		keepalive: true
+	}).catch(() => {});
 }
