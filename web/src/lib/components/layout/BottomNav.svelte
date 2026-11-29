@@ -7,6 +7,7 @@
 	import Library from '@lucide/svelte/icons/library';
 	import Search from '@lucide/svelte/icons/search';
 	import { page } from '$app/state';
+	import { keyboard } from '#lib/utils/keyboard.svelte.ts';
 
 	const tabs = [
 		{ href: '/', label: 'Home', icon: House, match: (p: string) => p === '/' },
@@ -26,6 +27,7 @@
 </script>
 
 <nav
+	hidden={keyboard.open}
 	class="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-bg via-bg/95 to-bg/70 pb-[var(--safe-b)] backdrop-blur-md"
 	aria-label="Primary"
 >

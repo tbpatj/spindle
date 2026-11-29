@@ -13,6 +13,7 @@
 	import { clock } from '#lib/player/clock.svelte.ts';
 	import { player } from '#lib/player/player.svelte.ts';
 	import { artistNames } from '#lib/utils/format.ts';
+	import { keyboard } from '#lib/utils/keyboard.svelte.ts';
 	import { toasts } from '#lib/utils/toast.svelte.ts';
 	import { nowPlaying } from './now-playing';
 
@@ -25,7 +26,7 @@
 	}
 </script>
 
-{#if track}
+{#if track && !keyboard.open}
 	<div
 		class="ambience fixed inset-x-2 z-30 mx-auto max-w-xl"
 		style="bottom:calc(var(--nav-h) + var(--safe-b) + 0.25rem);{ambienceVars(track.name)}"
