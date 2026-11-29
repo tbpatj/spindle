@@ -45,3 +45,20 @@ export async function idbSet(key: string, value: unknown): Promise<void> {
 		// Not cached; the next session scans again.
 	}
 }
+
+export async function idbDelete(key: string): Promise<void> {
+	try {
+		await run('readwrite', (s) => s.delete(key));
+	} catch {
+		// Best-effort.
+	}
+}
+
+export async function idbKeys(): Promise<string[]> {
+	try {
+		const keys = await run<IDBValidKey[]>('readonly', (s) => s.getAllKeys());
+		return keys.filter((k): k is string => typeof k === 'string');
+	} catch {
+		return [];
+	}
+}

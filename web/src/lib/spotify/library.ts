@@ -7,7 +7,8 @@ const LIKED_PAGE = 50;
 const CONTAINS_BATCH = 40;
 
 export async function getMe(): Promise<User> {
-	return n.user(await api('/me'));
+	// /me has its own small quota; see (app)/+layout.ts for how a 429 is handled.
+	return n.user(await api('/me', { ownQuota: true }));
 }
 
 export async function getLikedTracks(offset = 0, limit = LIKED_PAGE): Promise<Page<Track>> {

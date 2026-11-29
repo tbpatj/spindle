@@ -5,7 +5,6 @@
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
 	import ArtistAvatar from '#lib/components/artist/ArtistAvatar.svelte';
 	import ArtistHero from '#lib/components/artist/ArtistHero.svelte';
 	import AlbumRow from '#lib/components/artist/AlbumRow.svelte';
@@ -44,7 +43,7 @@
 
 	onMount(() => {
 		// Background: from the device when saved, else a one-time full scan.
-		likedSongs.ensure(page.data.me.id).catch(() => {});
+		likedSongs.ensure().catch(() => {});
 	});
 
 	async function toggleFollow() {

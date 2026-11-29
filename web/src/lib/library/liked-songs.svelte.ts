@@ -11,10 +11,15 @@
  */
 import { getLikedTracks } from '#lib/spotify/library.ts';
 import type { Track } from '#lib/spotify/types.ts';
-import { idbGet, idbSet } from '#lib/utils/idb.ts';
+import { idbDelete, idbGet, idbKeys, idbSet } from '#lib/utils/idb.ts';
 import { liked } from './liked.svelte';
 
 const VERSION = 1;
+/**
+ * Storage key. Not tied to the user ID, so it works before the profile is
+ * known (GET /me can be rate limited); logout() deletes it instead.
+ */
+export const LIKED_KEY = 'liked';
 /** Give up on an incremental sync after this many new songs and rescan instead. */
 const MAX_INCREMENTAL = 500;
 
@@ -30,7 +35,6 @@ class LikedSongs {
 	loaded = $state(false);
 
 	#total = 0;
-	#key = '';
 	#ready: Promise<void> | null = null;
 
 	constructor() {
@@ -38,14 +42,10 @@ class LikedSongs {
 	}
 
 	/**
-	 * Load the library for `userId` once per session. Resolves as soon as a
-	 * complete list is available; the network sync may still be running.
+	 * Load the library once per session. Resolves as soon as a complete list
+	 * is available; the network sync may still be running.
 	 */
-	ensure(userId: string): Promise<void> {
-		if (this.#key !== `liked:${userId}`) {
-			this.#key = `liked:${userId}`;
-			this.#ready = null;
-		}
+	ensure(): Promise<void> {
 		this.#ready ??= this.#init().catch((e) => {
 			this.#ready = null; // next call retries
 			throw e;
@@ -74,7 +74,7 @@ class LikedSongs {
 	}
 
 	async #init() {
-		const saved = await idbGet<Saved>(this.#key);
+		const saved = await this.#load();
 		if (saved?.v === VERSION && Array.isArray(saved.tracks)) {
 			this.#apply(saved.tracks, saved.total);
 			void this.#sync().catch(() => {});
@@ -82,6 +82,18 @@ class LikedSongs {
 		}
 		const all = await this.#scan();
 		this.#set(all.tracks, all.total);
+	}
+
+	/** The saved list, moving one saved under an older per-user key ("liked:<id>"). */
+	async #load(): Promise<Saved | undefined> {
+		const saved = await idbGet<Saved>(LIKED_KEY);
+		if (saved) return saved;
+		const legacy = (await idbKeys()).find((k) => k.startsWith('liked:'));
+		if (!legacy) return undefined;
+		const old = await idbGet<Saved>(legacy);
+		if (old) await idbSet(LIKED_KEY, old);
+		await idbDelete(legacy);
+		return old;
 	}
 
 	/** Fetch new songs from the top until one we already have. */
@@ -124,7 +136,7 @@ class LikedSongs {
 
 	#set(tracks: Track[], total: number) {
 		this.#apply(tracks, total);
-		void idbSet(this.#key, { v: VERSION, total, tracks } satisfies Saved);
+		void idbSet(LIKED_KEY, { v: VERSION, total, tracks } satisfies Saved);
 	}
 
 	#apply(tracks: Track[], total: number) {

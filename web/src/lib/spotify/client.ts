@@ -19,6 +19,11 @@ interface RequestOptions {
 	method?: 'GET' | 'PUT' | 'POST' | 'DELETE';
 	query?: Query;
 	body?: unknown;
+	/**
+	 * The endpoint has its own Spotify quota (GET /me does): a 429 throws an
+	 * ApiError for the caller to handle instead of pausing every request.
+	 */
+	ownQuota?: boolean;
 }
 
 /**
@@ -53,6 +58,9 @@ async function send<T>(
 
 	if (res.status === 401 && !retried) return send<T>(url, opts, true, true);
 	if (res.status === 401) throw new AuthError('Spotify rejected the session');
+	if (res.status === 429 && opts.ownQuota) {
+		throw new ApiError(429, await errorMessage(res));
+	}
 	if (res.status === 429) {
 		const until = rateLimit.hit(res.headers.get('Retry-After'));
 		const wait = until - Date.now();

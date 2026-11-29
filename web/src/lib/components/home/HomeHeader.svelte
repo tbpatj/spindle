@@ -28,7 +28,7 @@
 		{#if me.images[0]}
 			<img src={me.images[0].url} alt="" class="size-full object-cover" />
 		{:else}
-			{me.name.slice(0, 1).toUpperCase()}
+			{me.name.slice(0, 1).toUpperCase() || '♪'}
 		{/if}
 	</a>
 	<div class="no-scrollbar flex gap-2 overflow-x-auto">

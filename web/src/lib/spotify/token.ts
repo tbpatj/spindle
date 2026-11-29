@@ -1,3 +1,5 @@
+import { idbDelete } from '#lib/utils/idb.ts';
+
 /**
  * Access tokens come from the Go server (/api/auth/token), which keeps the
  * refresh token in an HttpOnly cookie. We cache the token in memory and
@@ -38,10 +40,12 @@ async function fetchToken(): Promise<string> {
 
 export async function logout(): Promise<void> {
 	cached = null;
+	// Per-account data saved on the device (see (app)/+layout.ts, liked-songs).
 	try {
-		localStorage.removeItem('spindle:me'); // saved profile (see (app)/+layout.ts)
+		localStorage.removeItem('spindle:me');
 	} catch {
 		// No storage.
 	}
+	await idbDelete('liked');
 	await fetch('/api/auth/logout', { method: 'POST' });
 }

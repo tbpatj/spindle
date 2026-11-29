@@ -4,6 +4,7 @@
   Opened from the track action sheet via trackMenu.pickPlaylist().
 -->
 <script lang="ts">
+	import { page } from '$app/state';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
 	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import Spinner from '#lib/components/ui/Spinner.svelte';
@@ -28,7 +29,7 @@
 	$effect(() => {
 		if (track) {
 			filter = '';
-			void myPlaylists.load();
+			void myPlaylists.load(page.data.me?.id ?? '');
 		}
 	});
 
