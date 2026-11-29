@@ -58,7 +58,10 @@ export function user(raw: Raw): User {
 
 export function page<T>(raw: Raw, map: (item: Raw) => T | null): Page<T> {
 	return {
-		items: (raw?.items ?? []).map(map).filter((x: T | null): x is T => x !== null),
+		items: (raw?.items ?? [])
+			.filter((item: Raw) => item != null)
+			.map(map)
+			.filter((x: T | null): x is T => x !== null),
 		total: raw?.total ?? 0,
 		offset: raw?.offset ?? 0,
 		fetched: raw?.items?.length ?? 0,

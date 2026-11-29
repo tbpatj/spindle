@@ -50,8 +50,15 @@ async function send<T>(url: string, opts: RequestOptions, retried: boolean): Pro
 	if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
 	if (res.status === 204 || res.headers.get('content-length') === '0') return null as T;
 
+	// Player commands (play, seek, …) can answer 200 with a plain-text body, such as
+	// an opaque request id. Only JSON bodies carry data; anything else means "done".
 	const text = await res.text();
-	return (text ? JSON.parse(text) : null) as T;
+	if (!text || !res.headers.get('content-type')?.includes('json')) return null as T;
+	try {
+		return JSON.parse(text) as T;
+	} catch {
+		return null as T;
+	}
 }
 
 function toQuery(query?: Query): string {

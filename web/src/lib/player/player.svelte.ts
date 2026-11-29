@@ -11,8 +11,14 @@ import { createPlayer, sdkTrack, type SdkStatus } from './sdk';
 const POLL_MS = 4000;
 
 export class NoDeviceError extends Error {
-	constructor() {
-		super('Open Spotify on one of your devices, then try again.');
+	constructor(sdkStatus: SdkStatus) {
+		super(
+			// The in-browser player hasn't become ready. If it never does, a content
+			// blocker is usually blocking Spotify's embedded player (sdk.scdn.co).
+			sdkStatus === 'loading'
+				? "Spotify's browser player isn't ready. If this keeps happening, turn off content blockers for this site."
+				: 'Open Spotify on one of your devices, then try again.'
+		);
 	}
 }
 
@@ -79,7 +85,7 @@ class PlayerStore {
 		if (this.#activeDeviceId) return undefined;
 		const devices = await remote.getDevices();
 		const pick = devices.find((d) => d.isActive) ?? devices[0];
-		if (!pick) throw new NoDeviceError();
+		if (!pick) throw new NoDeviceError(this.sdkStatus);
 		return pick.id;
 	}
 

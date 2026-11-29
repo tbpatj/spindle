@@ -1,13 +1,75 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Vinyl from '#lib/components/vinyl/Vinyl.svelte';
+	import { logout } from '#lib/spotify/token.ts';
+
+	let busy = $state(false);
+
+	/** Full reload: refetches the token and reruns every load from scratch. */
+	function retry() {
+		location.reload();
+	}
+
+	async function signOut() {
+		busy = true;
+		await logout().catch(() => {});
+		location.href = '/login';
+	}
+
+	/** Last resort: drop the service worker, its caches and the session, then start over. */
+	async function reset() {
+		busy = true;
+		try {
+			const regs = (await navigator.serviceWorker?.getRegistrations()) ?? [];
+			await Promise.all(regs.map((r) => r.unregister()));
+			const keys = (await caches?.keys()) ?? [];
+			await Promise.all(keys.map((k) => caches.delete(k)));
+			await logout();
+		} catch {
+			// Keep going: a hard reload still helps.
+		}
+		location.href = '/login';
+	}
 </script>
 
 <main class="flex min-h-dvh flex-col items-center justify-center gap-4 px-8 text-center">
 	<Vinyl seed="error" size="8rem" label={String(page.status)} />
 	<h1 class="text-xl font-bold">Something skipped</h1>
-	<p class="text-sm text-muted">{page.error?.message}</p>
-	<a href="/" class="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary">
-		Back home
-	</a>
+	<p class="max-w-sm text-sm break-words text-muted">{page.error?.message}</p>
+
+	<div class="mt-2 flex flex-col items-stretch gap-2.5">
+		<button
+			type="button"
+			onclick={retry}
+			disabled={busy}
+			class="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary"
+		>
+			Try again
+		</button>
+		<a
+			href="/"
+			data-sveltekit-reload
+			class="rounded-full bg-surface px-6 py-2.5 text-sm font-semibold"
+		>
+			Back home
+		</a>
+		<button
+			type="button"
+			onclick={signOut}
+			disabled={busy}
+			class="rounded-full bg-surface px-6 py-2.5 text-sm font-semibold"
+		>
+			Log out &amp; sign in again
+		</button>
+		<button
+			type="button"
+			onclick={reset}
+			disabled={busy}
+			class="mt-1 text-xs text-subtle underline"
+		>
+			Reset app (clear cache &amp; session)
+		</button>
+	</div>
+
+	<p class="mt-2 text-xs text-subtle">{page.url.pathname}</p>
 </main>
