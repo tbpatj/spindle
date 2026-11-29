@@ -6,6 +6,7 @@
  */
 import * as remote from '#lib/spotify/player.ts';
 import type { Track } from '#lib/spotify/types.ts';
+import { rateLimit } from '#lib/spotify/rate-limit.svelte.ts';
 import { createPlayer, sdkTrack, type SdkStatus } from './sdk';
 
 const POLL_MS = 4000;
@@ -153,7 +154,8 @@ class PlayerStore {
 
 	#pollIfRemote() {
 		const localActive = this.#localDeviceId && this.#activeDeviceId === this.#localDeviceId;
-		if (document.visibilityState === 'visible' && !localActive) void this.sync();
+		const visible = document.visibilityState === 'visible';
+		if (visible && !localActive && !rateLimit.active) void this.sync();
 	}
 
 	#applySdk(s: Spotify.PlaybackState) {

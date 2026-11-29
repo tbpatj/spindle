@@ -1,3 +1,4 @@
+import { rateLimit } from './rate-limit.svelte';
 import { AuthError, getToken } from './token';
 
 const BASE = 'https://api.spotify.com/v1';
@@ -21,16 +22,26 @@ interface RequestOptions {
 }
 
 /**
- * Typed fetch against the Spotify Web API. Handles auth, one token refresh on
- * 401, Retry-After on 429, and empty (204) responses, which resolve to null.
+ * Typed fetch against the Spotify Web API. Handles auth (one token refresh on
+ * 401), the shared rate-limit cooldown (429), and empty (204) responses,
+ * which resolve to null.
  */
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 	const url = path.startsWith('http') ? path : BASE + path + toQuery(opts.query);
-	return send<T>(url, opts, false);
+	return send<T>(url, opts, false, false);
 }
 
-async function send<T>(url: string, opts: RequestOptions, retried: boolean): Promise<T> {
-	const token = await getToken(retried);
+/** Short Retry-After waits are retried once in place; longer ones fail fast. */
+const MAX_INLINE_WAIT_MS = 5000;
+
+async function send<T>(
+	url: string,
+	opts: RequestOptions,
+	retried: boolean,
+	freshToken: boolean
+): Promise<T> {
+	rateLimit.check();
+	const token = await getToken(freshToken);
 	const res = await fetch(url, {
 		method: opts.method ?? 'GET',
 		headers: {
@@ -40,13 +51,16 @@ async function send<T>(url: string, opts: RequestOptions, retried: boolean): Pro
 		body: opts.body === undefined ? undefined : JSON.stringify(opts.body)
 	});
 
-	if (res.status === 401 && !retried) return send<T>(url, opts, true);
+	if (res.status === 401 && !retried) return send<T>(url, opts, true, true);
 	if (res.status === 401) throw new AuthError('Spotify rejected the session');
-	if (res.status === 429 && !retried) {
-		const wait = Number(res.headers.get('Retry-After') ?? 1);
-		await new Promise((r) => setTimeout(r, Math.min(wait, 10) * 1000));
-		return send<T>(url, opts, true);
+	if (res.status === 429) {
+		const until = rateLimit.hit(res.headers.get('Retry-After'));
+		const wait = until - Date.now();
+		if (retried || wait > MAX_INLINE_WAIT_MS) rateLimit.check();
+		await new Promise((r) => setTimeout(r, wait));
+		return send<T>(url, opts, true, false);
 	}
+	rateLimit.ok();
 	if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
 	if (res.status === 204 || res.headers.get('content-length') === '0') return null as T;
 

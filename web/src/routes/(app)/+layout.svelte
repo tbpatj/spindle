@@ -5,6 +5,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import BottomNav from '#lib/components/layout/BottomNav.svelte';
+	import RateLimitBanner from '#lib/components/layout/RateLimitBanner.svelte';
 	import TrackMenu from '#lib/components/media/TrackMenu.svelte';
 	import MiniPlayer from '#lib/components/player/MiniPlayer.svelte';
 	import NowPlaying from '#lib/components/player/NowPlaying.svelte';
@@ -25,3 +26,4 @@
 <BottomNav />
 <NowPlaying />
 <TrackMenu />
+<RateLimitBanner />
