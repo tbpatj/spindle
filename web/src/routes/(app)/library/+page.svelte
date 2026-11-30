@@ -47,11 +47,12 @@
 
 <PullToRefresh onrefresh={() => playlists.refresh()}>
 	<ul>
-		<MediaRow title="Liked Songs" href="/collection/tracks" subtitle="Playlist">
+		<MediaRow title="Liked Songs" href="/collection/tracks" subtitle="Playlist" cover="sleeve">
 			{#snippet lead()}<Heart size={15} class="text-primary" fill="currentColor" />{/snippet}
 		</MediaRow>
 		{#each playlists.items as p (p.id)}
 			<MediaRow
+				cover="sleeve"
 				title={p.name}
 				href="/playlist/{p.id}"
 				subtitle="Playlist · {p.ownerName} · {plural(p.total, 'song')}"

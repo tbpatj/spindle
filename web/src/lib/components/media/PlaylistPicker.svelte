@@ -77,6 +77,7 @@
 				<ul>
 					{#each shown as p (p.id)}
 						<MediaRow
+							cover="sleeve"
 							title={p.name}
 							seed={p.name}
 							subtitle={plural(p.total, 'song')}

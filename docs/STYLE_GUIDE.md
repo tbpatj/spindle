@@ -2,7 +2,8 @@
 
 Spindle follows Spotify's mobile design language first: dark surfaces, a single
 accent color, bold type, generous tap targets and art-led layouts. The only
-deliberate departure is the art itself: **every cover becomes a vinyl record.**
+deliberate departure is the art itself: **songs are vinyl records, and what
+holds them is the record's sleeve.** No artwork is ever pulled from Spotify.
 
 ## Principles
 
@@ -10,9 +11,15 @@ deliberate departure is the art itself: **every cover becomes a vinyl record.**
    current song, the primary action and the record label carry color.
 2. **One accent.** `--primary` marks what's active: now-playing title, shuffle
    on, liked heart, selected tab. Never use it for decoration.
-3. **Records, not covers.** Anywhere Spotify shows art, show `<Vinyl>`. The
-   label color is the song's *ambience* color. Podcasts are the exception:
-   they get a `<PodcastCover>` rectangle in the show's ambience color.
+3. **Records, sleeves, avatars.** What an item is decides its art (the
+   `cover` prop on `MediaRow`, `MediaCard`, `MediaTile`):
+   - a **song** is a `<Vinyl>` record; its label is the song's *ambience* color;
+   - a **playlist or album** (anything that holds songs) is a `<RecordSleeve>`:
+     an ambience gradient with ring wear. On a playlist page the record slides
+     out of the sleeve and spins while it plays;
+   - an **artist** is an `<ArtistAvatar>`: a round monogram in their color, so
+     a link to an artist never looks like a song;
+   - a **podcast** is a `<PodcastCover>` rectangle in the show's ambience color.
 4. **Motion means playback.** Records spin only while their music plays. They
    roll in and out when songs change. Nothing else animates for show.
 5. **Build from parts.** Pages compose existing components. Before adding a
@@ -89,13 +96,13 @@ System stack (Inter where installed), matching Spotify's Circular metrics closel
 Atoms (`components/ui`, `components/vinyl`):
 `IconButton`, `PlayButton` (primary | light), `LikeButton`, `Chip` (button or
 link), `ExpandableText`, `ProgressLine`, `Spinner`, `Sheet` + `SheetAction`,
-`Toaster`, `Vinyl`.
+`Toaster`, `PullToRefresh`, `SearchField` (debounced), `Vinyl`, `RecordSleeve`.
 
 Molecules (`components/media`):
 `MediaRow` (the base list item) → `TrackRow`; `MediaTile` (home grid),
 `MediaCard` (shelf or grid card), `Shelf`, `AmbienceHero` (artist and podcast
-banner, optional bottom-right action). `MediaRow` and `MediaCard` take an
-`art` snippet to replace the vinyl, `TrackList` (rows + play rules + infinite
+banner, optional bottom-right action). `MediaRow`, `MediaCard` and `MediaTile`
+take `cover` ('vinyl' | 'sleeve' | 'avatar') or an `art` snippet, `TrackList` (rows + play rules + infinite
 scroll), `TrackMenu` (action sheet).
 
 Organisms:

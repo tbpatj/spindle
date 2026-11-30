@@ -1,9 +1,10 @@
 <!--
   @component
-  Top of a playlist-like page: big vinyl, kind, title, description.
+  Top of a playlist-like page: the record sleeve (its record slides out and
+  spins while it plays), kind, title, description.
 -->
 <script lang="ts">
-	import Vinyl from '#lib/components/vinyl/Vinyl.svelte';
+	import RecordSleeve from '#lib/components/vinyl/RecordSleeve.svelte';
 
 	interface Props {
 		kind: string;
@@ -18,7 +19,7 @@
 </script>
 
 <div class="flex flex-col items-center px-6 pt-2 text-center">
-	<Vinyl {seed} size="min(14rem, 58vw)" {spinning} label={title} sublabel={owner} />
+	<RecordSleeve {seed} size="min(14rem, 58vw)" {title} sub={owner} withRecord playing={spinning} />
 	<p class="mt-5 text-sm text-muted">{kind}</p>
 	<h1 class="mt-1 text-[1.75rem] leading-tight font-bold tracking-tight text-balance">{title}</h1>
 	{#if description}

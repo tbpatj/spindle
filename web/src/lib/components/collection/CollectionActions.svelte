@@ -1,6 +1,8 @@
 <!--
   @component
-  Meta line, then an optional leading slot (search, follow…), shuffle toggle and play/pause.
+  One row: on the left the meta line (song count, genres…) with an optional
+  leading slot under it (search, follow…); on the right shuffle and play,
+  centered vertically against the left side.
 -->
 <script lang="ts">
 	import Shuffle from '@lucide/svelte/icons/shuffle';
@@ -29,10 +31,12 @@
 	}
 </script>
 
-<div class="px-4 pt-5">
-	{#if meta}<p class="mb-2 text-sm font-medium text-text/90">{meta}</p>{/if}
-	<div class="flex items-center gap-2">
-		<div class="min-w-0 flex-1">{@render leading?.()}</div>
+<div class="flex items-center justify-between gap-3 px-4 pt-5">
+	<div class="flex min-w-0 flex-1 flex-col items-start gap-2">
+		{#if meta}<p class="truncate text-sm font-medium text-text/90">{meta}</p>{/if}
+		{@render leading?.()}
+	</div>
+	<div class="flex shrink-0 items-center gap-2">
 		<IconButton
 			icon={Shuffle}
 			label={shuffle ? 'Shuffle on' : 'Shuffle off'}

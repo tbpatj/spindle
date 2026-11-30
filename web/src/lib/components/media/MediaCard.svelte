@@ -1,12 +1,15 @@
 <!--
   @component
-  Larger card for horizontal shelves and grids: big vinyl (or custom `art`),
-  title, subtitle. Renders as a link with `href`, otherwise as a button with
+  Larger card for horizontal shelves and grids: big cover (vinyl, sleeve or
+  avatar; or custom `art`), title, subtitle. Renders as a link with `href`, otherwise as a button with
   `onclick`. `fill` stretches it to its grid cell instead of a shelf's width.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import ArtistAvatar from '#lib/components/artist/ArtistAvatar.svelte';
+	import RecordSleeve from '#lib/components/vinyl/RecordSleeve.svelte';
 	import Vinyl from '#lib/components/vinyl/Vinyl.svelte';
+	import type { Cover } from './cover';
 
 	interface Props {
 		title: string;
@@ -16,7 +19,9 @@
 		onclick?: () => void;
 		spinning?: boolean;
 		fill?: boolean;
-		/** Replaces the vinyl (e.g. a podcast cover). */
+		/** Songs are vinyl (default); playlists and albums a sleeve; artists an avatar. */
+		cover?: Cover;
+		/** Replaces the cover (e.g. a podcast cover). */
 		art?: Snippet;
 	}
 
@@ -28,6 +33,7 @@
 		onclick,
 		spinning = false,
 		fill = false,
+		cover = 'vinyl',
 		art
 	}: Props = $props();
 </script>
@@ -45,13 +51,23 @@
 >
 	{#if art}
 		{@render art()}
+	{:else if cover === 'sleeve'}
+		<RecordSleeve {seed} size="100%" {title} />
+	{:else if cover === 'avatar'}
+		<span class="grid aspect-square w-full place-items-center p-1.5">
+			<ArtistAvatar name={seed} size="100%" />
+		</span>
 	{:else}
 		<span class="grid aspect-square w-full place-items-center rounded-card bg-surface/60 p-2.5">
 			<Vinyl {seed} size="100%" {spinning} label={title} />
 		</span>
 	{/if}
-	<span class="truncate text-[13px] font-semibold">{title}</span>
+	<span class={['truncate text-[13px] font-semibold', cover === 'avatar' && 'text-center']}>
+		{title}
+	</span>
 	{#if subtitle}
-		<span class="-mt-1.5 line-clamp-2 text-xs text-muted">{subtitle}</span>
+		<span class={['-mt-1.5 line-clamp-2 text-xs text-muted', cover === 'avatar' && 'text-center']}>
+			{subtitle}
+		</span>
 	{/if}
 </svelte:element>

@@ -1,12 +1,16 @@
 <!--
   @component
-  The base list item: vinyl (or custom `art`) · title/subtitle · trailing actions.
+  The base list item: cover (vinyl, sleeve or avatar; or custom `art`) ·
+  title/subtitle · trailing actions.
   A link when `href` is set, otherwise a button. TrackRow and the library's
   playlist rows are built on it.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import ArtistAvatar from '#lib/components/artist/ArtistAvatar.svelte';
+	import RecordSleeve from '#lib/components/vinyl/RecordSleeve.svelte';
 	import Vinyl from '#lib/components/vinyl/Vinyl.svelte';
+	import type { Cover } from './cover';
 
 	interface Props {
 		title: string;
@@ -16,7 +20,9 @@
 		highlight?: boolean;
 		spinning?: boolean;
 		vinylSize?: string;
-		/** Replaces the vinyl (e.g. a podcast cover). */
+		/** Songs are vinyl (default); playlists and albums a sleeve; artists an avatar. */
+		cover?: Cover;
+		/** Replaces the cover (e.g. a podcast cover). */
 		art?: Snippet;
 		/** Content before the title (e.g. a now-playing glyph). */
 		lead?: Snippet;
@@ -33,6 +39,7 @@
 		highlight = false,
 		spinning = false,
 		vinylSize = '3.25rem',
+		cover = 'vinyl',
 		art,
 		lead,
 		subtitle,
@@ -51,6 +58,10 @@
 	>
 		{#if art}
 			{@render art()}
+		{:else if cover === 'sleeve'}
+			<RecordSleeve {seed} size={vinylSize} />
+		{:else if cover === 'avatar'}
+			<ArtistAvatar name={seed} size={vinylSize} />
 		{:else}
 			<Vinyl {seed} size={vinylSize} {spinning} />
 		{/if}

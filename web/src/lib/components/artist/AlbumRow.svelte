@@ -29,8 +29,8 @@
 	title={album.name}
 	seed={album.name}
 	vinylSize="4rem"
+	cover="sleeve"
 	highlight={current}
-	spinning={current && player.isPlaying}
 	onclick={play}
 >
 	{#snippet subtitle()}

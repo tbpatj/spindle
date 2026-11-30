@@ -16,7 +16,12 @@
 {#if playlists.length > 7}
 	<Shelf title="Your playlists">
 		{#each playlists.slice(7) as p (p.id)}
-			<MediaCard title={p.name} subtitle={plural(p.total, 'song')} href="/playlist/{p.id}" />
+			<MediaCard
+				title={p.name}
+				subtitle={plural(p.total, 'song')}
+				cover="sleeve"
+				href="/playlist/{p.id}"
+			/>
 		{/each}
 	</Shelf>
 {/if}

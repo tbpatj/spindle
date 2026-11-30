@@ -49,7 +49,9 @@
 	}
 </script>
 
-<label class="flex h-10 items-center gap-2 rounded-full bg-surface pr-1 pl-3.5 text-muted">
+<label
+	class="flex h-10 items-center gap-2 self-stretch rounded-full bg-surface pr-1 pl-3.5 text-muted"
+>
 	<Search size={18} class="shrink-0" />
 	<input
 		bind:this={input}

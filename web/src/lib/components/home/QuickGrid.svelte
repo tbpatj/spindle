@@ -23,6 +23,7 @@
 	</MediaTile>
 	{#each playlists.slice(0, 7) as p (p.id)}
 		<MediaTile
+			cover="sleeve"
 			title={p.name}
 			href="/playlist/{p.id}"
 			active={player.isPlaying && player.contextUri === p.uri}

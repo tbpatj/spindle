@@ -23,7 +23,12 @@
 {#if releases.length}
 	<Shelf title="New from artists you follow">
 		{#each releases as r (r.id)}
-			<MediaCard title={r.name} subtitle={r.artistName} onclick={() => play(r.uri)} />
+			<MediaCard
+				title={r.name}
+				subtitle={r.artistName}
+				cover="sleeve"
+				onclick={() => play(r.uri)}
+			/>
 		{/each}
 	</Shelf>
 {/if}
@@ -31,7 +36,7 @@
 {#if artists.length}
 	<Shelf title="Artists you follow">
 		{#each artists as a (a.id)}
-			<MediaCard title={a.name} subtitle="Artist" href="/artist/{a.id}" />
+			<MediaCard title={a.name} subtitle="Artist" cover="avatar" href="/artist/{a.id}" />
 		{/each}
 	</Shelf>
 {/if}
