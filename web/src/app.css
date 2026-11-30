@@ -33,6 +33,8 @@
 :root {
 	--nav-h: 3.75rem;
 	--mini-h: 3.5rem;
+	/* Height of the rate-limit strip on top of the tab bar (0 when hidden). */
+	--notice-h: 0px;
 	--safe-b: env(safe-area-inset-bottom, 0px);
 	--safe-t: env(safe-area-inset-top, 0px);
 }

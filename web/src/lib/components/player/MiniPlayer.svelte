@@ -29,7 +29,9 @@
 {#if track && !keyboard.open}
 	<div
 		class="ambience fixed inset-x-2 z-30 mx-auto max-w-xl"
-		style="bottom:calc(var(--nav-h) + var(--safe-b) + 0.25rem);{ambienceVars(track.name)}"
+		style="bottom:calc(var(--nav-h) + var(--notice-h) + var(--safe-b) + 0.25rem);{ambienceVars(
+			track.name
+		)}"
 	>
 		<div
 			role="button"

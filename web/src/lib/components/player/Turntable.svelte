@@ -80,6 +80,7 @@
 					angle={live ? spin.angle : record.frozen}
 					label={record.track.name}
 					sublabel={artistNames(record.track.artists)}
+					fitLabel
 				/>
 			</div>
 		</div>

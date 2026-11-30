@@ -5,7 +5,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import BottomNav from '#lib/components/layout/BottomNav.svelte';
-	import RateLimitBanner from '#lib/components/layout/RateLimitBanner.svelte';
 	import TrackMenu from '#lib/components/media/TrackMenu.svelte';
 	import MiniPlayer from '#lib/components/player/MiniPlayer.svelte';
 	import NowPlaying from '#lib/components/player/NowPlaying.svelte';
@@ -20,7 +19,7 @@
 	});
 </script>
 
-<div class="pb-[calc(var(--nav-h)+var(--mini-h)+var(--safe-b)+1.5rem)]">
+<div class="pb-[calc(var(--nav-h)+var(--notice-h)+var(--mini-h)+var(--safe-b)+1.5rem)]">
 	{@render children()}
 </div>
 
@@ -28,4 +27,3 @@
 <BottomNav />
 <NowPlaying />
 <TrackMenu />
-<RateLimitBanner />

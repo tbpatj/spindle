@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import MonitorSpeaker from '@lucide/svelte/icons/monitor-speaker';
 	import { fly } from 'svelte/transition';
 	import { goto } from '$app/navigation';
@@ -16,6 +17,7 @@
 	import { clock } from '#lib/player/clock.svelte.ts';
 	import { player } from '#lib/player/player.svelte.ts';
 	import { clockTime } from '#lib/utils/format.ts';
+	import { fitText } from '#lib/utils/attachments.ts';
 	import { nowPlaying } from './now-playing';
 	import Transport from './Transport.svelte';
 	import Turntable from './Turntable.svelte';
@@ -49,7 +51,11 @@
 					<p class="text-[11px] tracking-widest text-muted uppercase">Now playing</p>
 					<p class="text-sm font-semibold">{track.album.name}</p>
 				</div>
-				<span class="size-10"></span>
+				<IconButton
+					icon={Ellipsis}
+					label="More options for {track.name}"
+					onclick={() => trackMenu.open(track)}
+				/>
 			</header>
 
 			<div class="flex flex-1 items-center py-6">
@@ -69,7 +75,10 @@
 							</button>
 						{/each}
 					</p>
-					<h2 class="truncate text-[1.9rem] leading-tight font-bold tracking-tight">
+					<h2
+						class="truncate text-[1.9rem] leading-tight font-bold tracking-tight"
+						{@attach fitText({ max: 1.9, min: 1.15 })}
+					>
 						{track.name}
 					</h2>
 				</div>

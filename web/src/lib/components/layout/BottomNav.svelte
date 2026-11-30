@@ -8,6 +8,7 @@
 	import Search from '@lucide/svelte/icons/search';
 	import { page } from '$app/state';
 	import { keyboard } from '#lib/utils/keyboard.svelte.ts';
+	import RateLimitBanner from './RateLimitBanner.svelte';
 
 	const tabs = [
 		{ href: '/', label: 'Home', icon: House, match: (p: string) => p === '/' },
@@ -31,6 +32,7 @@
 	class="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-bg via-bg/95 to-bg/70 pb-[var(--safe-b)] backdrop-blur-md"
 	aria-label="Primary"
 >
+	<RateLimitBanner />
 	<ul class="mx-auto flex h-[var(--nav-h)] max-w-xl items-center justify-around">
 		{#each tabs as tab (tab.href)}
 			{@const active = tab.match(page.url.pathname)}

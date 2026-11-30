@@ -5,7 +5,7 @@
 
 <div
 	class="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4"
-	style:bottom="calc(var(--nav-h) + var(--mini-h) + var(--safe-b) + 1rem)"
+	style:bottom="calc(var(--nav-h) + var(--notice-h) + var(--mini-h) + var(--safe-b) + 1rem)"
 	aria-live="polite"
 >
 	{#each toasts.items as t (t.id)}

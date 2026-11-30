@@ -5,10 +5,12 @@
   - The center label takes the song/playlist's ambience color (hashed from `seed`).
   - `spinning` runs a 33⅓ rpm CSS spin that pauses in place.
   - `angle` hands rotation to the caller instead (the turntable scrubber).
-  - The sheen layer does not rotate, so light stays put while the grooves turn.
+  - The light (groove sheen and the label's highlight) does not rotate, so it
+    stays put while the record and its label text turn.
 -->
 <script lang="ts">
 	import { ambienceVars } from '#lib/color/ambience.ts';
+	import { fitText } from '#lib/utils/attachments.ts';
 
 	interface Props {
 		seed: string;
@@ -17,6 +19,8 @@
 		angle?: number;
 		label?: string;
 		sublabel?: string;
+		/** Shrink label text to fit instead of cutting it off (big records only: it measures). */
+		fitLabel?: boolean;
 		class?: string;
 	}
 
@@ -27,6 +31,7 @@
 		angle,
 		label,
 		sublabel,
+		fitLabel = false,
 		class: className = ''
 	}: Props = $props();
 
@@ -44,16 +49,27 @@
 	>
 		<div class="label absolute rounded-full">
 			{#if label}
-				<span class="label-text top">{label}</span>
+				<span
+					class="label-text top"
+					{@attach fitLabel ? fitText({ max: 3.2, min: 1.9, unit: 'cqi' }) : undefined}
+				>
+					{label}
+				</span>
 			{/if}
 			{#if sublabel}
-				<span class="label-text bottom">{sublabel}</span>
+				<span
+					class="label-text bottom"
+					{@attach fitLabel ? fitText({ max: 2.6, min: 1.6, unit: 'cqi' }) : undefined}
+				>
+					{sublabel}
+				</span>
 			{/if}
 			<span class="label-ring absolute inset-[18%] rounded-full"></span>
 		</div>
 		<span class="hole absolute rounded-full"></span>
 	</div>
 	<div class="sheen pointer-events-none absolute inset-0 rounded-full"></div>
+	<div class="label-light pointer-events-none absolute rounded-full"></div>
 </div>
 
 <style>
@@ -88,8 +104,7 @@
 
 	.label {
 		inset: 32%;
-		background:
-			radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.25), transparent 60%), var(--amb);
+		background: var(--amb);
 		box-shadow: inset 0 0 0 0.6cqi rgb(0 0 0 / 0.18);
 	}
 
@@ -117,6 +132,14 @@
 		bottom: 20%;
 		font-weight: 500;
 		font-size: 2.6cqi;
+	}
+
+	/* The label's highlight: lighting, so it stays still while the label turns. */
+	.label-light {
+		inset: 32%;
+		background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.25), transparent 60%);
+		/* Leave the spindle hole uncovered. */
+		mask: radial-gradient(circle closest-side, transparent 8.5%, #000 9.5%);
 	}
 
 	.hole {
