@@ -4,12 +4,15 @@
  *  - polling GET /me/player when another device (phone, desktop app) plays.
  * Commands are optimistic: UI updates first, then the API call, then a resync.
  */
+import { ApiError } from '#lib/spotify/client.ts';
 import * as remote from '#lib/spotify/player.ts';
 import type { Track } from '#lib/spotify/types.ts';
 import { rateLimit } from '#lib/spotify/rate-limit.svelte.ts';
 import { createPlayer, sdkTrack, type SdkStatus } from './sdk';
 
 const POLL_MS = 4000;
+/** After a 429 on the player state, poll it again only after this long. */
+const POLL_BACKOFF_MS = 60_000;
 
 export class NoDeviceError extends Error {
 	constructor(sdkStatus: SdkStatus) {
@@ -43,6 +46,7 @@ class PlayerStore {
 	#activeDeviceId: string | null = null;
 	#sdk: Spotify.Player | null = null;
 	#poll: ReturnType<typeof setInterval> | null = null;
+	#pollPausedUntil = 0;
 
 	durationMs = $derived(this.track?.durationMs ?? 0);
 
@@ -67,7 +71,12 @@ class PlayerStore {
 	}
 
 	async sync() {
-		const s = await remote.getState().catch(() => null);
+		const s = await remote.getState().catch((e) => {
+			if (e instanceof ApiError && e.status === 429) {
+				this.#pollPausedUntil = Date.now() + POLL_BACKOFF_MS;
+			}
+			return null;
+		});
 		if (!s) return;
 		this.#activeDeviceId = s.deviceId;
 		this.deviceName = s.deviceName;
@@ -155,7 +164,8 @@ class PlayerStore {
 	#pollIfRemote() {
 		const localActive = this.#localDeviceId && this.#activeDeviceId === this.#localDeviceId;
 		const visible = document.visibilityState === 'visible';
-		if (visible && !localActive && !rateLimit.active) void this.sync();
+		const paused = rateLimit.active || Date.now() < this.#pollPausedUntil;
+		if (visible && !localActive && !paused) void this.sync();
 	}
 
 	#applySdk(s: Spotify.PlaybackState) {

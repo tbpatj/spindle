@@ -1,4 +1,6 @@
 import type { HandleClientError } from '@sveltejs/kit/hooks';
+import { ApiError } from '#lib/spotify/client.ts';
+import { RateLimitError } from '#lib/spotify/rate-limit.svelte.ts';
 import { describe, report } from '#lib/utils/report.ts';
 
 /**
@@ -15,5 +17,14 @@ export const handleError: HandleClientError = (caught) => {
 	const message = describe(caught.error);
 	console.error('[spindle]', path, caught.error);
 	report({ kind: 'unknown', path, message });
-	return { message };
+	const err = caught.error;
+	const rateLimited =
+		err instanceof RateLimitError || (err instanceof ApiError && err.status === 429);
+	return rateLimited ? { message: rateLimitText(err), rateLimited } : { message };
 };
+
+function rateLimitText(err: unknown): string {
+	return err instanceof RateLimitError
+		? err.message
+		: 'Spotify is limiting requests right now. Try again in a little while.';
+}

@@ -36,6 +36,19 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
 	return send<T>(url, opts, false, false);
 }
 
+/**
+ * Playback requests (play, pause, skip, seek, queue, devices, state) are not
+ * what trips Spotify's limits, and the app must stay playable while browsing
+ * is paused. So they skip the shared pause, and a 429 on one only fails that
+ * request instead of pausing everything. (Background polling of the player
+ * state still pauses: see player.svelte.ts.)
+ */
+function isPlayback(url: string): boolean {
+	const path = new URL(url).pathname;
+	// recently-played is listening history (account data), not playback.
+	return path.startsWith('/v1/me/player') && !path.endsWith('/recently-played');
+}
+
 /** Short Retry-After waits are retried once in place; longer ones fail fast. */
 const MAX_INLINE_WAIT_MS = 5000;
 
@@ -45,7 +58,8 @@ async function send<T>(
 	retried: boolean,
 	freshToken: boolean
 ): Promise<T> {
-	rateLimit.check();
+	const playback = isPlayback(url);
+	if (!playback) rateLimit.check();
 	const token = await getToken(freshToken);
 	const res = await fetch(url, {
 		method: opts.method ?? 'GET',
@@ -58,7 +72,7 @@ async function send<T>(
 
 	if (res.status === 401 && !retried) return send<T>(url, opts, true, true);
 	if (res.status === 401) throw new AuthError('Spotify rejected the session');
-	if (res.status === 429 && opts.ownQuota) {
+	if (res.status === 429 && (opts.ownQuota || playback)) {
 		void logRateLimit(url, res.clone());
 		throw new ApiError(429, await errorMessage(res));
 	}
@@ -70,7 +84,7 @@ async function send<T>(
 		await new Promise((r) => setTimeout(r, wait));
 		return send<T>(url, opts, true, false);
 	}
-	rateLimit.ok();
+	if (!playback) rateLimit.ok();
 	if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
 	if (res.status === 204 || res.headers.get('content-length') === '0') return null as T;
 
