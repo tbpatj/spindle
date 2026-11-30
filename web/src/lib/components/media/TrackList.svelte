@@ -29,7 +29,19 @@
 
 	const RENDER_STEP = 50;
 	let shown = $state(RENDER_STEP);
-	const rendered = $derived(tracks.slice(0, shown));
+	/**
+	 * Rows keyed by song (plus which repeat of it, for playlists that list a
+	 * song twice), not by position: filtering then keeps the rows that stay
+	 * instead of rebuilding every row and its vinyl.
+	 */
+	const rendered = $derived.by(() => {
+		const seen = new Map<string, number>();
+		return tracks.slice(0, shown).map((track) => {
+			const n = seen.get(track.uri) ?? 0;
+			seen.set(track.uri, n + 1);
+			return { track, key: n ? `${track.uri}#${n}` : track.uri };
+		});
+	});
 	const moreToRender = $derived(shown < tracks.length);
 
 	function more() {
@@ -50,7 +62,7 @@
 </script>
 
 <ul class="flex flex-col">
-	{#each rendered as track, i (`${i}:${track.uri}`)}
+	{#each rendered as { track, key } (key)}
 		<TrackRow
 			{track}
 			{showLiked}

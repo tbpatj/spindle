@@ -17,6 +17,8 @@
 	import { trackMenu } from './track-menu.svelte';
 
 	const track = $derived(trackMenu.pickerTrack);
+	let typed = $state('');
+	/** Debounced by SearchField. */
 	let filter = $state('');
 
 	const shown = $derived.by(() => {
@@ -28,6 +30,7 @@
 
 	$effect(() => {
 		if (track) {
+			typed = '';
 			filter = '';
 			void myPlaylists.load(page.data.me?.id ?? '');
 		}
@@ -53,7 +56,12 @@
 			<h2 class="text-center font-semibold">Add to playlist</h2>
 			<p class="mt-0.5 truncate text-center text-sm text-muted">{track.name}</p>
 			<div class="mt-3">
-				<SearchField bind:value={filter} label="Find a playlist" placeholder="Find playlist" />
+				<SearchField
+					bind:value={typed}
+					bind:query={filter}
+					label="Find a playlist"
+					placeholder="Find playlist"
+				/>
 			</div>
 		</div>
 		<div class="max-h-[55dvh] overflow-y-auto overscroll-contain">

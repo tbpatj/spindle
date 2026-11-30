@@ -31,19 +31,18 @@
 
 	const initial = page.url.searchParams.get('q') ?? '';
 	let query = $state(initial);
+	/** Debounced by SearchField: searches run once typing pauses. */
 	let active = $state(initial.trim());
 	let filter = $state<Filter>('all');
 
-	// Search once typing pauses, and mirror the query into the URL.
+	// Mirror the search into the URL (no reload) so Back restores it.
 	$effect(() => {
-		const next = query.trim();
-		const timer = setTimeout(() => {
-			if (next === untrack(() => active)) return;
-			active = next;
-			const url = next ? `?q=${encodeURIComponent(next)}` : page.url.pathname;
-			void goto(url, { replace: true, shallow: true });
-		}, DEBOUNCE_MS);
-		return () => clearTimeout(timer);
+		const next = active;
+		if (next === untrack(() => page.url.searchParams.get('q') ?? '')) return;
+		void goto(next ? `?q=${encodeURIComponent(next)}` : page.url.pathname, {
+			replace: true,
+			shallow: true
+		});
 	});
 
 	const songs = $derived(active ? new Paginator((offset) => searchTracks(active, offset)) : null);
@@ -85,6 +84,8 @@
 	<h1 class="mb-3 text-2xl font-bold tracking-tight">Search</h1>
 	<SearchField
 		bind:value={query}
+		bind:query={active}
+		delay={DEBOUNCE_MS}
 		label="Search songs and artists"
 		placeholder="What do you want to listen to?"
 	/>
