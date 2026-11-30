@@ -1,75 +1,68 @@
 /**
- * Every liked song, kept on the device (IndexedDB) and synced incrementally.
- * Spotify can't filter Liked Songs by artist, so artist pages scan this list.
+ * Every liked song, saved on the device (a SavedCollection). Spotify can't
+ * filter Liked Songs by artist, so artist pages read this list.
  *
- * Only opening the Liked Songs page talks to Spotify:
- * - The first time: the page loads every page of songs and saves them (adopt).
- * - Later: the saved list shows at once, then a sync fetches from the top
- *   (Spotify lists newest first) until reaching a song we already have,
- *   usually one request. If Spotify's total doesn't add up (songs unliked
- *   elsewhere), it rescans in the background.
- * Other pages (artists) only read what is saved and never fetch.
- * Likes and unlikes made in Spindle update the saved list directly.
+ * - The first time Liked Songs is opened, the page loads every page of songs
+ *   and saves them (adopt). Nothing else ever triggers that download.
+ * - After that the saved list is shown as is. Pulling to refresh on Liked
+ *   Songs fetches from the top (Spotify lists newest first) until reaching a
+ *   song we already have, usually one request; if Spotify's total doesn't
+ *   add up (songs unliked elsewhere), it downloads the whole list again.
+ * - Other pages (artists) only read what is saved and never fetch.
+ * - Likes and unlikes made in Spindle update the saved list directly.
  */
 import { getLikedTracks } from '#lib/spotify/library.ts';
 import type { Track } from '#lib/spotify/types.ts';
-import { idbDelete, idbGet, idbKeys, idbSet } from '#lib/utils/idb.ts';
+import { idbDelete, idbGet, idbKeys } from '#lib/utils/idb.ts';
 import { liked } from './liked.svelte';
+import { allPages, SavedCollection, type Fetched } from './saved-collection.svelte';
 
-const VERSION = 1;
-/**
- * Storage key. Not tied to the user ID, so it works before the profile is
- * known (GET /me can be rate limited); logout() deletes it instead.
- */
-export const LIKED_KEY = 'liked';
-/** Give up on an incremental sync after this many new songs and rescan instead. */
+/** Give up on an incremental refresh after this many new songs and download all. */
 const MAX_INCREMENTAL = 500;
 
-interface Saved {
-	v: number;
-	total: number;
-	tracks: Track[];
-}
+const collection = new SavedCollection<Track>({
+	key: 'liked',
+	fetchAll: () => allPages((offset) => getLikedTracks(offset)),
+	update: newSince,
+	migrate: fromOlderBuild,
+	// Every saved song is liked (don't override hearts toggled this session).
+	onChange: (tracks) =>
+		liked.seed(
+			tracks.map((t) => t.uri),
+			true,
+			{ overwrite: false }
+		)
+});
 
 class LikedSongs {
-	items = $state.raw<Track[]>([]);
-	/** True once `items` is the whole library (from the device or a full scan). */
-	loaded = $state(false);
-
-	#total = 0;
-	#reading: Promise<Saved | undefined> | null = null;
-	#synced = false;
+	get items(): Track[] {
+		return collection.items;
+	}
+	/** True once `items` is the whole library (from the device or a full download). */
+	get loaded(): boolean {
+		return collection.loaded;
+	}
+	get refreshing(): boolean {
+		return collection.refreshing;
+	}
 
 	constructor() {
 		liked.onChange((uri, isLiked, track) => void this.changed(uri, isLiked, track));
 	}
 
-	/**
-	 * Use the saved library if this device has one. Resolves false when there
-	 * is none, without fetching. `sync` (the Liked Songs page only) also checks
-	 * Spotify for changes, once per session.
-	 */
-	async fromDevice({ sync = false } = {}): Promise<boolean> {
-		if (!this.loaded) {
-			this.#reading ??= this.#load();
-			const saved = await this.#reading;
-			if (saved?.v !== VERSION || !Array.isArray(saved.tracks)) {
-				this.#reading = null;
-				return false;
-			}
-			if (!this.loaded) this.#apply(saved.tracks, saved.total);
-		}
-		if (sync && !this.#synced) {
-			this.#synced = true;
-			void this.#sync().catch(() => (this.#synced = false));
-		}
-		return true;
+	/** Use the saved library if this device has one; resolves false (no fetch) if not. */
+	fromDevice(): Promise<boolean> {
+		return collection.loadSaved();
 	}
 
 	/** Take the complete list the Liked Songs page fetched as the saved library. */
 	adopt(tracks: Track[], total: number) {
-		this.#synced = true;
-		this.#set(tracks, total);
+		collection.set(tracks, total);
+	}
+
+	/** Pull to refresh on Liked Songs. */
+	refresh(): Promise<void> {
+		return collection.refresh();
 	}
 
 	/** Liked songs by `artistId`, minus any unliked since they were fetched. */
@@ -89,81 +82,42 @@ class LikedSongs {
 		if (!(await this.fromDevice())) return;
 		const had = this.items.some((t) => t.uri === uri);
 		if (isLiked && !had && track) {
-			this.#set([$state.snapshot(track), ...this.items], this.#total + 1);
+			collection.set([$state.snapshot(track), ...this.items], collection.total + 1);
 		} else if (!isLiked && had) {
-			this.#set(
+			collection.set(
 				this.items.filter((t) => t.uri !== uri),
-				this.#total - 1
+				collection.total - 1
 			);
 		}
 	}
+}
 
-	/** The saved list, moving one saved under an older per-user key ("liked:<id>"). */
-	async #load(): Promise<Saved | undefined> {
-		const saved = await idbGet<Saved>(LIKED_KEY);
-		if (saved) return saved;
-		const legacy = (await idbKeys()).find((k) => k.startsWith('liked:'));
-		if (!legacy) return undefined;
-		const old = await idbGet<Saved>(legacy);
-		if (old) await idbSet(LIKED_KEY, old);
-		await idbDelete(legacy);
-		return old;
+/** Fetch new songs from the top until one we already have. */
+async function newSince(current: Fetched<Track>): Promise<Fetched<Track>> {
+	const known = new Set(current.items.map((t) => t.uri));
+	const fresh: Track[] = [];
+	let total = current.total;
+	for (let offset = 0; ;) {
+		const page = await getLikedTracks(offset);
+		total = page.total;
+		const at = page.items.findIndex((t) => known.has(t.uri));
+		fresh.push(...(at < 0 ? page.items : page.items.slice(0, at)));
+		if (at >= 0 || !page.next || !page.fetched) break;
+		offset += page.fetched;
+		if (offset >= MAX_INCREMENTAL) return allPages((o) => getLikedTracks(o));
 	}
+	// Songs unliked elsewhere: the counts don't add up, so download it all.
+	if (total !== current.total + fresh.length) return allPages((o) => getLikedTracks(o));
+	return { items: [...fresh, ...current.items], total };
+}
 
-	/** Fetch new songs from the top until one we already have. */
-	async #sync() {
-		const known = new Set(this.items.map((t) => t.uri));
-		const fresh: Track[] = [];
-		let offset = 0;
-		let total = this.#total;
-		for (;;) {
-			const page = await getLikedTracks(offset);
-			total = page.total;
-			const at = page.items.findIndex((t) => known.has(t.uri));
-			fresh.push(...(at < 0 ? page.items : page.items.slice(0, at)));
-			if (at >= 0 || !page.next || !page.fetched) break;
-			offset += page.fetched;
-			if (offset >= MAX_INCREMENTAL) return this.#rescan();
-		}
-		if (total !== this.#total + fresh.length) return this.#rescan();
-		if (fresh.length) this.#set([...fresh, ...this.items], total);
-	}
-
-	async #rescan() {
-		const all = await this.#scan();
-		this.#set(all.tracks, all.total);
-	}
-
-	async #scan(): Promise<{ tracks: Track[]; total: number }> {
-		const tracks: Track[] = [];
-		let offset = 0;
-		let total = 0;
-		for (;;) {
-			const page = await getLikedTracks(offset);
-			tracks.push(...page.items);
-			total = page.total;
-			if (!page.next || !page.fetched) break;
-			offset += page.fetched;
-		}
-		return { tracks, total };
-	}
-
-	#set(tracks: Track[], total: number) {
-		this.#apply(tracks, total);
-		void idbSet(LIKED_KEY, { v: VERSION, total, tracks } satisfies Saved);
-	}
-
-	#apply(tracks: Track[], total: number) {
-		this.items = tracks;
-		this.#total = total;
-		this.loaded = true;
-		// Don't override hearts toggled this session.
-		liked.seed(
-			tracks.map((t) => t.uri),
-			true,
-			{ overwrite: false }
-		);
-	}
+/** Earlier builds saved { v, total, tracks } under "liked" or "liked:<userId>". */
+async function fromOlderBuild(): Promise<Fetched<Track> | undefined> {
+	const key = (await idbKeys()).find((k) => k === 'liked' || k.startsWith('liked:'));
+	if (!key) return undefined;
+	const old = await idbGet<{ total: number; tracks: Track[] }>(key);
+	await idbDelete(key);
+	return Array.isArray(old?.tracks) ? { items: old.tracks, total: old.total } : undefined;
 }
 
 export const likedSongs = new LikedSongs();

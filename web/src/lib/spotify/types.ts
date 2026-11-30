@@ -50,6 +50,23 @@ export interface Artist {
 	images: Image[];
 }
 
+/** A podcast. Spotify calls these "shows"; the publisher is free text, not an artist. */
+export interface Show {
+	id: string;
+	uri: string;
+	name: string;
+	publisher: string;
+	description: string;
+	images: Image[];
+	totalEpisodes: number;
+}
+
+/** A podcast episode: plays like a Track, plus what an episode row shows. */
+export interface Episode extends Track {
+	description: string;
+	releaseDate: string;
+}
+
 export interface User {
 	id: string;
 	name: string;

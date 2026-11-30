@@ -1,44 +1,42 @@
+<!--
+  Home. The chips switch between views of the account's saved data; each view
+  has its own pull to refresh, which only re-fetches what that view shows.
+-->
 <script lang="ts">
-	import FollowingShelf from '#lib/components/home/FollowingShelf.svelte';
+	import { untrack } from 'svelte';
+	import { goto } from '$app/navigation';
 	import HomeHeader, { type HomeFilter } from '#lib/components/home/HomeHeader.svelte';
-	import QuickGrid from '#lib/components/home/QuickGrid.svelte';
-	import RecentShelf from '#lib/components/home/RecentShelf.svelte';
-	import MediaCard from '#lib/components/media/MediaCard.svelte';
-	import Shelf from '#lib/components/media/Shelf.svelte';
-	import { plural } from '#lib/utils/format.ts';
+	import PodcastsPage from '#lib/components/home/views/PodcastsPage.svelte';
+	import SpotifyAccountAllPage from '#lib/components/home/views/SpotifyAccountAllPage.svelte';
+	import SpotifyFollowedArtistsPage from '#lib/components/home/views/SpotifyFollowedArtistsPage.svelte';
+	import SpotifyPlaylistsPage from '#lib/components/home/views/SpotifyPlaylistsPage.svelte';
 
 	let { data } = $props();
-	let filter = $state<HomeFilter>('all');
 
-	const show = (section: HomeFilter) => filter === 'all' || filter === section;
+	const VIEWS: HomeFilter[] = ['all', 'playlists', 'artists', 'podcasts'];
+	// The view chosen when Home opened; chips change it from here on.
+	const initial = untrack(() => data.view);
+	let view = $state<HomeFilter>(
+		VIEWS.includes(initial as HomeFilter) ? (initial as HomeFilter) : 'all'
+	);
+
+	// Mirror the chip into the URL (no reload) so Back returns to the same view.
+	function select(next: HomeFilter) {
+		view = next;
+		void goto(next === 'all' ? '/' : `/?view=${next}`, { replace: true, shallow: true });
+	}
 </script>
 
 <svelte:head><title>Spindle</title></svelte:head>
 
-<HomeHeader me={data.me} bind:filter />
+<HomeHeader me={data.me} bind:filter={() => view, select} />
 
-<main class="pt-1">
-	{#if show('playlists')}
-		<QuickGrid playlists={data.playlists} />
-	{/if}
-
-	{#if filter === 'all'}
-		{#await data.recent then recent}
-			<RecentShelf tracks={recent} />
-		{/await}
-	{/if}
-
-	{#if show('artists')}
-		{#await data.following then following}
-			<FollowingShelf {...following} />
-		{/await}
-	{/if}
-
-	{#if show('playlists') && data.playlists.length > 7}
-		<Shelf title="Your playlists">
-			{#each data.playlists.slice(7) as p (p.id)}
-				<MediaCard title={p.name} subtitle={plural(p.total, 'song')} href="/playlist/{p.id}" />
-			{/each}
-		</Shelf>
-	{/if}
-</main>
+{#if view === 'playlists'}
+	<SpotifyPlaylistsPage />
+{:else if view === 'artists'}
+	<SpotifyFollowedArtistsPage />
+{:else if view === 'podcasts'}
+	<PodcastsPage />
+{:else}
+	<SpotifyAccountAllPage />
+{/if}

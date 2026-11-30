@@ -27,3 +27,15 @@ export function pickImage(images: { url: string; width: number | null }[], min =
 	const sorted = [...images].sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
 	return (sorted.find((i) => (i.width ?? 0) >= min) ?? sorted[sorted.length - 1]).url;
 }
+
+/** "2026-11-03" -> "Nov 3" this year, "Nov 3, 2025" otherwise. "2019" stays "2019". */
+export function shortDate(iso: string): string {
+	if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso;
+	const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
+	const sameYear = d.getFullYear() === new Date().getFullYear();
+	return d.toLocaleDateString(undefined, {
+		month: 'short',
+		day: 'numeric',
+		...(sameYear ? {} : { year: 'numeric' })
+	});
+}

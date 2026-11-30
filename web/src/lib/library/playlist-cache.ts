@@ -33,6 +33,11 @@ export function saveTracks(p: PlaylistSummary, tracks: Track[], total: number): 
 	return idbSet(PREFIX + p.id, value);
 }
 
+/** Drop one playlist's saved tracks (after the app changes it). */
+export function forgetTracks(id: string): Promise<void> {
+	return idbDelete(PREFIX + id);
+}
+
 /** Forget every saved playlist (on logout). */
 export async function clearSavedPlaylists(): Promise<void> {
 	const keys = (await idbKeys()).filter((k) => k.startsWith(PREFIX));

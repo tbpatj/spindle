@@ -7,6 +7,7 @@
 	import { untrack } from 'svelte';
 	import TopBar from '#lib/components/layout/TopBar.svelte';
 	import TrackList from '#lib/components/media/TrackList.svelte';
+	import PullToRefresh from '#lib/components/ui/PullToRefresh.svelte';
 	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import { ambienceVars } from '#lib/color/ambience.ts';
 	import type { Paginator } from '#lib/library/paginator.svelte.ts';
@@ -28,6 +29,8 @@
 		showLiked?: boolean;
 		/** Show a search field that filters the list (loads every page on first use). */
 		searchable?: boolean;
+		/** Pull to refresh (fetch this list again). */
+		onrefresh?: () => Promise<unknown>;
 	}
 
 	let {
@@ -39,7 +42,8 @@
 		description,
 		owner,
 		showLiked,
-		searchable = false
+		searchable = false,
+		onrefresh
 	}: Props = $props();
 
 	let scrollY = $state(0);
@@ -83,34 +87,36 @@
 	style={ambienceVars(seed)}
 >
 	<TopBar {title} solid={scrollY > 260} />
-	<CollectionHeader
-		{kind}
-		{title}
-		{seed}
-		{description}
-		{owner}
-		spinning={isPlayingFrom(source) && player.isPlaying}
-	/>
-	<CollectionActions {source} {meta}>
-		{#snippet leading()}
-			{#if searchable}
-				<SearchField bind:value={query} label="Search {title}" />
-			{/if}
-		{/snippet}
-	</CollectionActions>
-	<div class="mt-2">
-		<TrackList
-			tracks={visible}
-			{source}
-			{showLiked}
-			loading={tracks.loading}
-			onmore={tracks.done || terms.length ? undefined : () => tracks.more()}
+	<PullToRefresh onrefresh={onrefresh ?? (async () => {})} disabled={!onrefresh}>
+		<CollectionHeader
+			{kind}
+			{title}
+			{seed}
+			{description}
+			{owner}
+			spinning={isPlayingFrom(source) && player.isPlaying}
 		/>
-		{#if terms.length && !visible.length && !tracks.loading}
-			<p class="px-4 py-8 text-center text-sm text-muted">No songs match “{query.trim()}”.</p>
-		{/if}
-		{#if tracks.error}
-			<p class="px-4 py-6 text-center text-sm text-danger">{tracks.error}</p>
-		{/if}
-	</div>
+		<CollectionActions {source} {meta}>
+			{#snippet leading()}
+				{#if searchable}
+					<SearchField bind:value={query} label="Search {title}" />
+				{/if}
+			{/snippet}
+		</CollectionActions>
+		<div class="mt-2">
+			<TrackList
+				tracks={visible}
+				{source}
+				{showLiked}
+				loading={tracks.loading}
+				onmore={tracks.done || terms.length ? undefined : () => tracks.more()}
+			/>
+			{#if terms.length && !visible.length && !tracks.loading}
+				<p class="px-4 py-8 text-center text-sm text-muted">No songs match “{query.trim()}”.</p>
+			{/if}
+			{#if tracks.error}
+				<p class="px-4 py-6 text-center text-sm text-danger">{tracks.error}</p>
+			{/if}
+		</div>
+	</PullToRefresh>
 </div>

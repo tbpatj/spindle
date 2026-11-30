@@ -1,47 +1,44 @@
 /**
  * The playlists the user can add songs to (their own and collaborative ones),
- * loaded once per session for the "Add to playlist" picker.
+ * for the "Add to playlist" picker. Read from the saved playlist list
+ * (account.ts), so opening the picker costs no requests once it's saved.
  */
-import { getMyPlaylists } from '#lib/spotify/library.ts';
 import type { PlaylistSummary } from '#lib/spotify/types.ts';
-import { isMine, rememberOwner } from './owner';
+import { playlists } from './account';
+import { isMine } from './owner';
+import { forgetTracks } from './playlist-cache';
 
 class MyPlaylists {
-	items = $state<PlaylistSummary[]>([]);
-	loading = $state(false);
-	error = $state<string | null>(null);
-	#loaded: Promise<void> | null = null;
+	#meId = $state('');
+
+	get items(): PlaylistSummary[] {
+		return playlists.items.filter((p) => isMine(p, this.#meId));
+	}
+	get loading() {
+		return playlists.loading;
+	}
+	get error() {
+		return playlists.error;
+	}
 
 	/** `meId` is the user's ID; blank when the profile couldn't be fetched. */
-	load(meId: string): Promise<void> {
-		this.#loaded ??= this.#fetch(meId).catch((e) => {
-			this.error = (e as Error).message;
-			this.#loaded = null; // allow a retry next time the picker opens
-		});
-		return this.#loaded;
+	load(meId: string): Promise<unknown> {
+		this.#meId = meId;
+		return playlists.load().catch(() => {});
 	}
 
-	/** Reflect a successful add without refetching. */
+	/**
+	 * Reflect a successful add without refetching. The playlist changed, so
+	 * its saved tracks are dropped: opening it next fetches them again.
+	 */
 	added(id: string, count = 1) {
-		this.items = this.items.map((p) => (p.id === id ? { ...p, total: p.total + count } : p));
-	}
-
-	async #fetch(meId: string) {
-		this.loading = true;
-		this.error = null;
-		try {
-			const all: PlaylistSummary[] = [];
-			for (let offset = 0; ;) {
-				const page = await getMyPlaylists(offset, 50);
-				all.push(...page.items);
-				offset = page.offset + page.fetched;
-				if (!page.next || page.fetched === 0) break;
-			}
-			rememberOwner(all);
-			this.items = all.filter((p) => isMine(p, meId));
-		} finally {
-			this.loading = false;
-		}
+		playlists.set(
+			playlists.items.map((p) =>
+				p.id === id ? { ...p, total: p.total + count, snapshotId: '' } : p
+			),
+			playlists.total
+		);
+		void forgetTracks(id);
 	}
 }
 

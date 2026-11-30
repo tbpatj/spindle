@@ -3,7 +3,7 @@
  * (playlist `tracks` -> `items`, playlist item `track` -> `item`) so the app
  * works for both newer development-mode apps and older/extended-quota ones.
  */
-import type { Artist, Image, Page, PlaylistSummary, Track, User } from './types';
+import type { Artist, Episode, Image, Page, PlaylistSummary, Show, Track, User } from './types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Raw = any;
@@ -28,6 +28,52 @@ export function track(raw: Raw): Track | null {
 		durationMs: raw.duration_ms ?? 0,
 		explicit: !!raw.explicit
 	};
+}
+
+/**
+ * A podcast episode in the app's Track shape, so the player, queue and rows
+ * handle it like a song: the show stands in for both artist and album.
+ * `show` is passed when the episode comes from a show's own episode list,
+ * which omits it.
+ */
+export function episode(raw: Raw, show?: Show): Episode | null {
+	if (!raw?.id || !raw.uri) return null;
+	const s = raw.show ?? show;
+	const showName = s?.name ?? '';
+	return {
+		id: raw.id,
+		uri: raw.uri,
+		name: raw.name ?? 'Unknown',
+		artists: [{ id: '', name: s?.publisher || showName, uri: s?.uri ?? '' }],
+		album: { id: s?.id ?? '', name: showName, uri: s?.uri ?? '', images: images(s?.images) },
+		durationMs: raw.duration_ms ?? 0,
+		explicit: !!raw.explicit,
+		description: stripHtml(raw.description ?? ''),
+		releaseDate: raw.release_date ?? ''
+	};
+}
+
+/** Whatever the player reports as current: a song or an episode. */
+export function playable(raw: Raw): Track | null {
+	return raw?.type === 'episode' ? episode(raw) : track(raw);
+}
+
+export function show(raw: Raw): Show | null {
+	if (!raw?.id || !raw.uri) return null;
+	return {
+		id: raw.id,
+		uri: raw.uri,
+		name: raw.name ?? '',
+		publisher: raw.publisher ?? '',
+		description: stripHtml(raw.description ?? raw.html_description ?? ''),
+		images: images(raw.images),
+		totalEpisodes: raw.total_episodes ?? 0
+	};
+}
+
+/** Saved shows wrap the show: { show, added_at }. */
+export function wrappedShow(raw: Raw): Show | null {
+	return show(raw?.show);
 }
 
 /** Playlist items and saved tracks wrap the track: { item | track, added_at }. */

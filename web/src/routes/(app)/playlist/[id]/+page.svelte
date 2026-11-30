@@ -5,10 +5,12 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
 	import CollectionView from '#lib/components/collection/CollectionView.svelte';
 	import { Paginator } from '#lib/library/paginator.svelte.ts';
+	import { updateSavedPlaylist } from '#lib/library/account.ts';
 	import { saveTracks } from '#lib/library/playlist-cache.ts';
-	import { getPlaylistTracks } from '#lib/spotify/playlists.ts';
+	import { getPlaylist, getPlaylistTracks } from '#lib/spotify/playlists.ts';
 	import type { PlaySource } from '#lib/spotify/types.ts';
 
 	let { data } = $props();
@@ -25,6 +27,12 @@
 			if (!t.error) await saveTracks(playlist, $state.snapshot(t.items), t.total);
 		});
 	});
+
+	/** Pull to refresh: get the latest version; tracks reload only if it changed. */
+	async function refresh() {
+		if (data.mine) updateSavedPlaylist(await getPlaylist(data.playlist.id));
+		await invalidateAll();
+	}
 
 	const source = $derived<PlaySource>({
 		kind: 'context',
@@ -43,4 +51,5 @@
 	{tracks}
 	{source}
 	showLiked
+	onrefresh={refresh}
 />

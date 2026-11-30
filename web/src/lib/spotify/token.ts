@@ -1,6 +1,6 @@
 import { clearSavedPlaylists } from '#lib/library/playlist-cache.ts';
 import { OWNER_GUESS_KEY } from '#lib/library/owner.ts';
-import { idbDelete } from '#lib/utils/idb.ts';
+import { clearSavedCollections } from '#lib/library/saved-collection.svelte.ts';
 
 /**
  * Access tokens come from the Go server (/api/auth/token), which keeps the
@@ -42,13 +42,13 @@ async function fetchToken(): Promise<string> {
 
 export async function logout(): Promise<void> {
 	cached = null;
-	// Per-account data saved on the device: profile, liked library, playlists.
+	// Per-account data saved on the device: profile, saved collections, playlist tracks.
 	try {
 		localStorage.removeItem('spindle:me');
 		localStorage.removeItem(OWNER_GUESS_KEY);
 	} catch {
 		// No storage.
 	}
-	await Promise.all([idbDelete('liked'), clearSavedPlaylists()]);
+	await Promise.all([clearSavedCollections(), clearSavedPlaylists()]);
 	await fetch('/api/auth/logout', { method: 'POST' });
 }

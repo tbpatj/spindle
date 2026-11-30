@@ -3,7 +3,7 @@ import { getLikedTracks } from '#lib/spotify/library.ts';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async () => {
-	// Saved on the device after the first full load; synced in the background.
-	if (await likedSongs.fromDevice({ sync: true })) return { first: null };
+	// Saved on the device after the first full load; pull to refresh for changes.
+	if (await likedSongs.fromDevice()) return { first: null };
 	return { first: await getLikedTracks() };
 };

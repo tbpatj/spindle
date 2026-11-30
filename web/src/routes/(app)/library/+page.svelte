@@ -1,19 +1,20 @@
 <script lang="ts">
 	import Heart from '@lucide/svelte/icons/heart';
+	import { onMount } from 'svelte';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import MediaRow from '#lib/components/media/MediaRow.svelte';
 	import IconButton from '#lib/components/ui/IconButton.svelte';
+	import PullToRefresh from '#lib/components/ui/PullToRefresh.svelte';
 	import Spinner from '#lib/components/ui/Spinner.svelte';
-	import { Paginator } from '#lib/library/paginator.svelte.ts';
-	import { getMyPlaylists } from '#lib/spotify/library.ts';
+	import { playlists } from '#lib/library/account.ts';
 	import { logout } from '#lib/spotify/token.ts';
 	import { THEMES, theme } from '#lib/theme/theme.svelte.ts';
-	import { inView } from '#lib/utils/attachments.ts';
 	import { plural } from '#lib/utils/format.ts';
 
-	let { data } = $props();
-
-	const playlists = $derived(new Paginator((offset) => getMyPlaylists(offset), data.first));
+	// The saved playlist list (shared with Home): fetched only if never saved.
+	onMount(() => {
+		playlists.load().catch(() => {});
+	});
 
 	async function signOut() {
 		await logout();
@@ -44,21 +45,22 @@
 	{/each}
 </div>
 
-<ul>
-	<MediaRow title="Liked Songs" href="/collection/tracks" subtitle="Playlist">
-		{#snippet lead()}<Heart size={15} class="text-primary" fill="currentColor" />{/snippet}
-	</MediaRow>
-	{#each playlists.items as p (p.id)}
-		<MediaRow
-			title={p.name}
-			href="/playlist/{p.id}"
-			subtitle="Playlist · {p.ownerName} · {plural(p.total, 'song')}"
-		/>
-	{/each}
-</ul>
-
-{#if playlists.loading}
-	<Spinner />
-{:else if !playlists.done}
-	<div {@attach inView(() => playlists.more())} class="h-px"></div>
-{/if}
+<PullToRefresh onrefresh={() => playlists.refresh()}>
+	<ul>
+		<MediaRow title="Liked Songs" href="/collection/tracks" subtitle="Playlist">
+			{#snippet lead()}<Heart size={15} class="text-primary" fill="currentColor" />{/snippet}
+		</MediaRow>
+		{#each playlists.items as p (p.id)}
+			<MediaRow
+				title={p.name}
+				href="/playlist/{p.id}"
+				subtitle="Playlist · {p.ownerName} · {plural(p.total, 'song')}"
+			/>
+		{/each}
+	</ul>
+	{#if playlists.loading && !playlists.loaded}
+		<Spinner />
+	{:else if playlists.error && !playlists.loaded}
+		<p class="px-4 py-6 text-center text-sm text-danger">{playlists.error}</p>
+	{/if}
+</PullToRefresh>

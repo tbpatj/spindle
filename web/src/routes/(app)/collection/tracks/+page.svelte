@@ -54,4 +54,5 @@
 	{tracks}
 	{source}
 	searchable
+	onrefresh={() => (likedSongs.loaded ? likedSongs.refresh() : Promise.resolve())}
 />

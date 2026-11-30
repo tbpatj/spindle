@@ -1,6 +1,6 @@
 <!--
   @component
-  The base list item: vinyl · title/subtitle · trailing actions.
+  The base list item: vinyl (or custom `art`) · title/subtitle · trailing actions.
   A link when `href` is set, otherwise a button. TrackRow and the library's
   playlist rows are built on it.
 -->
@@ -16,6 +16,8 @@
 		highlight?: boolean;
 		spinning?: boolean;
 		vinylSize?: string;
+		/** Replaces the vinyl (e.g. a podcast cover). */
+		art?: Snippet;
 		/** Content before the title (e.g. a now-playing glyph). */
 		lead?: Snippet;
 		/** Second line; plain text or a snippet. */
@@ -31,6 +33,7 @@
 		highlight = false,
 		spinning = false,
 		vinylSize = '3.25rem',
+		art,
 		lead,
 		subtitle,
 		trailing
@@ -46,7 +49,11 @@
 		class="flex min-w-0 flex-1 items-center gap-3 text-left"
 		{onclick}
 	>
-		<Vinyl {seed} size={vinylSize} {spinning} />
+		{#if art}
+			{@render art()}
+		{:else}
+			<Vinyl {seed} size={vinylSize} {spinning} />
+		{/if}
 		<span class="min-w-0 flex-1">
 			<span
 				class={[

@@ -1,11 +1,22 @@
 <!--
   @component
-  Artist "cover": no photo, just a layered gradient in the artist's ambience
-  color (hashed from their name, like every vinyl label) with faint record
-  grooves, and the name set large over it. Sits under the transparent TopBar.
+  Cover banner for artists and podcasts: no photo, just a layered gradient in
+  the page's ambience color (hashed from the name, like every vinyl label)
+  with faint record grooves, and the name set large over it. An optional
+  `action` (a play button) sits in the bottom-right corner. Sits under the
+  transparent TopBar; the parent sets the `ambience` class and vars.
 -->
 <script lang="ts">
-	let { name }: { name: string } = $props();
+	import type { Snippet } from 'svelte';
+
+	interface Props {
+		name: string;
+		/** Small label above the name, e.g. "Podcast". */
+		eyebrow?: string;
+		action?: Snippet;
+	}
+
+	let { name, eyebrow, action }: Props = $props();
 
 	const size = $derived(
 		name.length > 22 ? 'text-[2.25rem]' : name.length > 12 ? 'text-[2.75rem]' : 'text-[3.25rem]'
@@ -15,14 +26,24 @@
 <div
 	class="hero relative -mt-[calc(var(--safe-t)+3rem)] flex h-[calc(min(20rem,72vw)+var(--safe-t))] items-end overflow-hidden px-4 pb-4"
 >
-	<h1
-		class={[
-			'relative z-10 line-clamp-2 leading-[0.95] font-extrabold tracking-tight text-balance text-white',
-			size
-		]}
-	>
-		{name}
-	</h1>
+	<div class="relative z-10 min-w-0 flex-1">
+		{#if eyebrow}
+			<p class="mb-1.5 text-[11px] font-medium tracking-widest text-white/80 uppercase">
+				{eyebrow}
+			</p>
+		{/if}
+		<h1
+			class={[
+				'line-clamp-2 leading-[0.95] font-extrabold tracking-tight text-balance text-white',
+				size
+			]}
+		>
+			{name}
+		</h1>
+	</div>
+	{#if action}
+		<div class="relative z-10 ml-3 shrink-0">{@render action()}</div>
+	{/if}
 </div>
 
 <style>

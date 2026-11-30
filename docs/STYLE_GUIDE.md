@@ -11,7 +11,8 @@ deliberate departure is the art itself: **every cover becomes a vinyl record.**
 2. **One accent.** `--primary` marks what's active: now-playing title, shuffle
    on, liked heart, selected tab. Never use it for decoration.
 3. **Records, not covers.** Anywhere Spotify shows art, show `<Vinyl>`. The
-   label color is the song's *ambience* color.
+   label color is the song's *ambience* color. Podcasts are the exception:
+   they get a `<PodcastCover>` rectangle in the show's ambience color.
 4. **Motion means playback.** Records spin only while their music plays. They
    roll in and out when songs change. Nothing else animates for show.
 5. **Build from parts.** Pages compose existing components. Before adding a
@@ -86,15 +87,23 @@ System stack (Inter where installed), matching Spotify's Circular metrics closel
 ## Component inventory
 
 Atoms (`components/ui`, `components/vinyl`):
-`IconButton`, `PlayButton` (primary | light), `LikeButton`, `Chip`,
-`ProgressLine`, `Spinner`, `Sheet` + `SheetAction`, `Toaster`, `Vinyl`.
+`IconButton`, `PlayButton` (primary | light), `LikeButton`, `Chip` (button or
+link), `ExpandableText`, `ProgressLine`, `Spinner`, `Sheet` + `SheetAction`,
+`Toaster`, `Vinyl`.
 
 Molecules (`components/media`):
 `MediaRow` (the base list item) → `TrackRow`; `MediaTile` (home grid),
-`MediaCard` (shelf card), `Shelf`, `TrackList` (rows + play rules + infinite
+`MediaCard` (shelf or grid card), `Shelf`, `AmbienceHero` (artist and podcast
+banner, optional bottom-right action). `MediaRow` and `MediaCard` take an
+`art` snippet to replace the vinyl, `TrackList` (rows + play rules + infinite
 scroll), `TrackMenu` (action sheet).
 
 Organisms:
+`podcast/*`: `PodcastCover` (ambience rectangle), `PodcastCard`,
+`PodcastGrid`, `PodcastPlayButton`, `EpisodeRow`, `EpisodeList`,
+`PublisherRow`. Podcasts come only from the shows the user follows
+(`library/followed-shows`); there is no podcast search.
+
 `collection/CollectionView` (header + actions + list, shared by Liked Songs
 and playlists), `home/*` sections, `layout/TopBar`, `layout/BottomNav`,
 `player/MiniPlayer`, `player/NowPlaying`, `player/Turntable`,

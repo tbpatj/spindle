@@ -31,7 +31,7 @@ export interface PlayRequest {
 
 export async function getState(): Promise<RemoteState | null> {
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	const raw = await api<any>('/me/player', { query: { additional_types: 'track' } });
+	const raw = await api<any>('/me/player', { query: { additional_types: 'track,episode' } });
 	if (!raw) return null;
 	return {
 		deviceId: raw.device?.id ?? null,
@@ -41,7 +41,7 @@ export async function getState(): Promise<RemoteState | null> {
 		shuffle: !!raw.shuffle_state,
 		repeat: raw.repeat_state ?? 'off',
 		contextUri: raw.context?.uri ?? null,
-		track: n.track(raw.item)
+		track: n.playable(raw.item)
 	};
 }
 

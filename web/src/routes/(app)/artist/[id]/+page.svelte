@@ -6,10 +6,10 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { onMount } from 'svelte';
 	import ArtistAvatar from '#lib/components/artist/ArtistAvatar.svelte';
-	import ArtistHero from '#lib/components/artist/ArtistHero.svelte';
 	import AlbumRow from '#lib/components/artist/AlbumRow.svelte';
 	import CollectionActions from '#lib/components/collection/CollectionActions.svelte';
 	import TopBar from '#lib/components/layout/TopBar.svelte';
+	import AmbienceHero from '#lib/components/media/AmbienceHero.svelte';
 	import TrackList from '#lib/components/media/TrackList.svelte';
 	import { ambienceVars } from '#lib/color/ambience.ts';
 	import { likedSongs } from '#lib/library/liked-songs.svelte.ts';
@@ -66,7 +66,7 @@
 
 <div class="ambience min-h-dvh" style={ambienceVars(artist.name)}>
 	<TopBar title={artist.name} solid={scrollY > 220} />
-	<ArtistHero name={artist.name} />
+	<AmbienceHero name={artist.name} />
 
 	<CollectionActions source={playSource} {meta}>
 		{#snippet leading()}

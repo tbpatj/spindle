@@ -1,19 +1,21 @@
 <!--
   @component
-  Avatar + filter chips at the top of Home.
+  Avatar + filter chips at the top of Home. Each chip switches Home to one
+  view (see components/home/views).
 -->
 <script lang="ts">
 	import Chip from '#lib/components/ui/Chip.svelte';
 	import type { User } from '#lib/spotify/types.ts';
 
-	export type HomeFilter = 'all' | 'playlists' | 'artists';
+	export type HomeFilter = 'all' | 'playlists' | 'artists' | 'podcasts';
 
 	let { me, filter = $bindable('all') }: { me: User; filter?: HomeFilter } = $props();
 
 	const filters: { id: HomeFilter; label: string }[] = [
 		{ id: 'all', label: 'All' },
 		{ id: 'playlists', label: 'Playlists' },
-		{ id: 'artists', label: 'Artists' }
+		{ id: 'artists', label: 'Artists' },
+		{ id: 'podcasts', label: 'Podcasts' }
 	];
 </script>
 

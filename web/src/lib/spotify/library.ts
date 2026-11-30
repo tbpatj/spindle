@@ -26,6 +26,25 @@ export async function getFollowedArtists(limit = 20): Promise<Artist[]> {
 	return n.page(raw?.artists, n.artist).items;
 }
 
+/** Every followed artist. This endpoint pages by cursor (`after`), not offset. */
+export async function getAllFollowedArtists(): Promise<{ items: Artist[]; total: number }> {
+	const items: Artist[] = [];
+	let total = 0;
+	let after: string | undefined;
+	for (;;) {
+		const raw = await api<{ artists?: { cursors?: { after?: string }; total?: number } }>(
+			'/me/following',
+			{ query: { type: 'artist', limit: 50, after } }
+		);
+		const page = n.page(raw?.artists, n.artist);
+		items.push(...page.items);
+		total = raw?.artists?.total ?? items.length;
+		after = raw?.artists?.cursors?.after;
+		if (!after || !page.fetched) break;
+	}
+	return { items, total };
+}
+
 export async function getRecentlyPlayed(limit = 30): Promise<Track[]> {
 	const raw = await api('/me/player/recently-played', { query: { limit } });
 	return dedupe(n.page(raw, n.wrappedTrack).items);
