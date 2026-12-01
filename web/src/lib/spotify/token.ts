@@ -1,6 +1,4 @@
-import { clearSavedPlaylists } from '#lib/library/playlist-cache.ts';
-import { OWNER_GUESS_KEY } from '#lib/library/owner.ts';
-import { clearSavedCollections } from '#lib/library/saved-collection.svelte.ts';
+import { clearAccountData, markKeptForVerify } from '#lib/library/device-data.ts';
 
 /**
  * Access tokens come from the Go server (/api/auth/token), which keeps the
@@ -40,15 +38,13 @@ async function fetchToken(): Promise<string> {
 	return body.access_token;
 }
 
-export async function logout(): Promise<void> {
+/**
+ * End the session. `deleteData` also deletes what's saved on the device
+ * (see device-data.ts); otherwise it stays for the next sign-in.
+ */
+export async function logout({ deleteData }: { deleteData: boolean }): Promise<void> {
 	cached = null;
-	// Per-account data saved on the device: profile, saved collections, playlist tracks.
-	try {
-		localStorage.removeItem('spindle:me');
-		localStorage.removeItem(OWNER_GUESS_KEY);
-	} catch {
-		// No storage.
-	}
-	await Promise.all([clearSavedCollections(), clearSavedPlaylists()]);
+	if (deleteData) await clearAccountData();
+	else markKeptForVerify();
 	await fetch('/api/auth/logout', { method: 'POST' });
 }

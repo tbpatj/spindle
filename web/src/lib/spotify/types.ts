@@ -65,6 +65,13 @@ export interface Show {
 export interface Episode extends Track {
 	description: string;
 	releaseDate: string;
+	/** Where the user is in it. Missing without the user-read-playback-position scope. */
+	resume?: Resume;
+}
+
+export interface Resume {
+	fullyPlayed: boolean;
+	positionMs: number;
 }
 
 export interface User {

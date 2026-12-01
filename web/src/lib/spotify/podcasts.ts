@@ -34,6 +34,11 @@ export async function getShow(id: string): Promise<Show> {
 	return show;
 }
 
+/** A show's newest episode (one request), or null if it has none. */
+export async function getLatestEpisode(show: Show): Promise<Episode | null> {
+	return (await getShowEpisodes(show, 0, 1)).items[0] ?? null;
+}
+
 /** Episodes, newest first, in the app's Track shape (see normalize.episode). */
 export async function getShowEpisodes(
 	show: Show,

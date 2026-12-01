@@ -14,7 +14,9 @@
 import * as remote from '#lib/spotify/player.ts';
 import type { PlaySource, Track } from '#lib/spotify/types.ts';
 import { shuffled } from '#lib/utils/shuffle.ts';
-import { player } from './player.svelte';
+import { nowPlaying } from '#lib/components/player/now-playing.ts';
+import { isEpisode, player } from './player.svelte';
+import { video } from './video.svelte';
 
 /** Spotify caps the `uris` body of a play request; keep well under it. */
 const MAX_URIS = 100;
@@ -22,7 +24,8 @@ const MAX_URIS = 100;
 export type TapResult = 'queued' | 'started';
 
 export async function tapTrack(track: Track, source: PlaySource): Promise<TapResult> {
-	if (player.isPlaying && player.track) {
+	// Songs can't queue behind an episode playing in the video embed.
+	if (player.isPlaying && player.track && !video.active) {
 		await remote.addToQueue(track.uri);
 		player.upNext = [...player.upNext, track];
 		return 'queued';
@@ -39,8 +42,17 @@ interface StartOptions {
 /** Start playback of a whole source. Used by tap, play and shuffle buttons. */
 export async function startFrom(source: PlaySource, { first, shuffle }: StartOptions) {
 	player.unlockAudio();
-	const deviceId = await player.targetDevice();
 	const lead = first ?? (shuffle ? pickRandom(source.tracks) : source.tracks[0]);
+
+	// Episodes play their video by default, in Spotify's embed.
+	if (isEpisode(lead) && player.preferredMode === 'video') {
+		nowPlaying.open();
+		const ctx = source.kind === 'context' ? source.uri : null;
+		return player.playVideo(lead!, ctx);
+	}
+
+	if (video.active) video.stop();
+	const deviceId = await player.targetDevice();
 
 	if (source.kind === 'context') {
 		// Artist contexts can't start at a given song; Spotify picks the first.

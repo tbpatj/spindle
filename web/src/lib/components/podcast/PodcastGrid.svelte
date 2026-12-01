@@ -3,10 +3,15 @@
   Followed podcasts as a two-column grid of cards (three on wider screens).
 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { latestEpisodes } from '#lib/library/latest-episodes.svelte.ts';
 	import type { Show } from '#lib/spotify/types.ts';
 	import PodcastCard from './PodcastCard.svelte';
 
 	let { shows, empty = 'No podcasts here.' }: { shows: Show[]; empty?: string } = $props();
+
+	// Saved new/in-progress marks for the cards; never fetches.
+	onMount(() => void latestEpisodes.loadSaved());
 </script>
 
 {#if shows.length}

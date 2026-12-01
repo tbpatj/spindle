@@ -32,6 +32,8 @@ var Scopes = []string{
 	"user-read-playback-state",
 	"user-modify-playback-state",
 	"user-read-currently-playing",
+	// Episode resume points: which podcast episodes are finished or in progress.
+	"user-read-playback-position",
 	"streaming",
 }
 

@@ -2,12 +2,12 @@
 	import Heart from '@lucide/svelte/icons/heart';
 	import { onMount } from 'svelte';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import LogoutSheet from '#lib/components/layout/LogoutSheet.svelte';
 	import MediaRow from '#lib/components/media/MediaRow.svelte';
 	import IconButton from '#lib/components/ui/IconButton.svelte';
 	import PullToRefresh from '#lib/components/ui/PullToRefresh.svelte';
 	import Spinner from '#lib/components/ui/Spinner.svelte';
 	import { playlists } from '#lib/library/account.ts';
-	import { logout } from '#lib/spotify/token.ts';
 	import { THEMES, theme } from '#lib/theme/theme.svelte.ts';
 	import { plural } from '#lib/utils/format.ts';
 
@@ -16,18 +16,22 @@
 		playlists.load().catch(() => {});
 	});
 
-	async function signOut() {
-		await logout();
-		location.assign('/login');
-	}
+	let loggingOut = $state(false);
 </script>
 
 <svelte:head><title>Your Library · Spindle</title></svelte:head>
 
 <header class="flex items-center justify-between px-4 pt-[calc(var(--safe-t)+1rem)] pb-3">
 	<h1 class="text-2xl font-bold tracking-tight">Your Library</h1>
-	<IconButton icon={LogOut} label="Log out" onclick={signOut} class="text-muted!" />
+	<IconButton
+		icon={LogOut}
+		label="Log out"
+		onclick={() => (loggingOut = true)}
+		class="text-muted!"
+	/>
 </header>
+
+<LogoutSheet open={loggingOut} onclose={() => (loggingOut = false)} />
 
 <div class="flex items-center gap-2 px-4 pb-4 text-xs text-muted">
 	Theme

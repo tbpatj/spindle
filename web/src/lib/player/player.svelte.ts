@@ -3,12 +3,23 @@
  *  - the Web Playback SDK (instant events) when this tab is the active device;
  *  - polling GET /me/player when another device (phone, desktop app) plays.
  * Commands are optimistic: UI updates first, then the API call, then a resync.
+ *
+ * Podcast episodes can instead play in Spotify's embed, which can show video
+ * (see video.svelte.ts). While it does, the embed owns playback state and the
+ * paused Spotify Connect state is ignored.
  */
 import { ApiError } from '#lib/spotify/client.ts';
 import * as remote from '#lib/spotify/player.ts';
 import type { Track } from '#lib/spotify/types.ts';
 import { rateLimit } from '#lib/spotify/rate-limit.svelte.ts';
 import { createPlayer, sdkTrack, type SdkStatus } from './sdk';
+import { loadIframeApi, video } from './video.svelte';
+
+export type MediaMode = 'audio' | 'video';
+
+const MODE_KEY = 'spindle:episode-mode';
+
+export const isEpisode = (t: Track | null | undefined) => !!t?.uri.startsWith('spotify:episode:');
 
 const POLL_MS = 4000;
 /** After a 429 on the player state, poll it again only after this long. */
@@ -40,7 +51,11 @@ class PlayerStore {
 	/** Tracks this session added to Spotify's queue, in play order. */
 	upNext = $state<Track[]>([]);
 
+	/** How episodes start playing. Videos by default; remembers the last switch. */
+	preferredMode = $state<MediaMode>(readMode());
+
 	#positionMs = $state(0);
+	#videoDurationMs = $state(0);
 	#syncedAt = $state(Date.now());
 	#localDeviceId: string | null = null;
 	#activeDeviceId: string | null = null;
@@ -48,7 +63,9 @@ class PlayerStore {
 	#poll: ReturnType<typeof setInterval> | null = null;
 	#pollPausedUntil = 0;
 
-	durationMs = $derived(this.track?.durationMs ?? 0);
+	durationMs = $derived((video.active && this.#videoDurationMs) || (this.track?.durationMs ?? 0));
+	/** What the current episode is playing as right now. */
+	mode = $derived<MediaMode>(video.active ? 'video' : 'audio');
 
 	/** Interpolated position. Pass `clock.now` to make it reactive. */
 	positionAt(now: number): number {
@@ -60,6 +77,15 @@ class PlayerStore {
 		if (this.#poll) return;
 		this.#poll = setInterval(() => this.#pollIfRemote(), POLL_MS);
 		void this.sync();
+		video.listen({
+			onUpdate: (s) => {
+				this.isPlaying = !s.isPaused;
+				this.#setPosition(s.positionMs);
+				if (s.durationMs) this.#videoDurationMs = s.durationMs;
+			}
+		});
+		// Warm up the embed's script so the first video starts quickly.
+		loadIframeApi().catch(() => {});
 		this.#sdk = await createPlayer({
 			onReady: (id) => (this.#localDeviceId = id),
 			onStatus: (s, msg) => {
@@ -79,6 +105,7 @@ class PlayerStore {
 		});
 		if (!s) return;
 		this.#activeDeviceId = s.deviceId;
+		if (video.active) return;
 		this.deviceName = s.deviceName;
 		this.isPlaying = s.isPlaying;
 		this.shuffle = s.shuffle;
@@ -109,17 +136,20 @@ class PlayerStore {
 		const playing = this.isPlaying;
 		this.#setPosition(this.positionAt(Date.now()));
 		this.isPlaying = !playing;
+		if (video.active) return video.toggle();
 		await this.#run(() => (playing ? remote.pause() : this.#resume()));
 	}
 
 	async next() {
 		this.direction = 1;
+		// The embed plays one episode; hand back to Spotify for the next one.
+		if (video.active) await this.#leaveVideo(false);
 		await this.#run(remote.next);
 	}
 
 	async previous() {
 		// Like Spotify: restart the song unless we are in its first 3 seconds.
-		if (this.positionAt(Date.now()) > 3000) return this.seek(0);
+		if (video.active || this.positionAt(Date.now()) > 3000) return this.seek(0);
 		this.direction = -1;
 		setTimeout(() => (this.direction = 1), 1500);
 		await this.#run(remote.previous);
@@ -127,6 +157,7 @@ class PlayerStore {
 
 	async seek(ms: number) {
 		this.#setPosition(Math.max(0, Math.min(ms, this.durationMs)));
+		if (video.active) return video.seek(ms);
 		await this.#run(() => remote.seek(ms));
 	}
 
@@ -147,6 +178,48 @@ class PlayerStore {
 		this.isPlaying = true;
 		this.#setPosition(0);
 		setTimeout(() => this.sync(), 800);
+	}
+
+	/** Play `episode` in the embed (video when it has one), from `startMs`. */
+	async playVideo(episode: Track, contextUri: string | null, startMs = 0) {
+		if (this.isPlaying && !video.active) await remote.pause().catch(() => {});
+		this.#setTrack(episode);
+		this.contextUri = contextUri;
+		this.deviceName = 'This device';
+		this.isPlaying = true;
+		this.#videoDurationMs = 0;
+		this.#setPosition(startMs);
+		await video.start(episode.uri, startMs);
+	}
+
+	/** Switch the current episode between video (embed) and audio (Spotify). */
+	async setMode(mode: MediaMode) {
+		this.preferredMode = mode;
+		saveMode(mode);
+		const track = this.track;
+		if (!isEpisode(track) || mode === this.mode) return;
+		if (mode === 'video')
+			return this.playVideo(track!, this.contextUri, this.positionAt(Date.now()));
+		await this.#leaveVideo(this.isPlaying);
+	}
+
+	/** Hand the current episode back to Spotify Connect at the same spot. */
+	async #leaveVideo(play: boolean) {
+		const track = this.track;
+		const at = this.positionAt(Date.now());
+		video.stop();
+		if (!track) return;
+		this.#setPosition(at);
+		if (!play) return;
+		this.unlockAudio();
+		const ctx = this.contextUri;
+		await this.#run(async () =>
+			remote.play({
+				deviceId: await this.targetDevice(),
+				...(ctx ? { contextUri: ctx, offsetUri: track.uri } : { uris: [track.uri] }),
+				positionMs: Math.round(at)
+			})
+		);
 	}
 
 	async #resume() {
@@ -170,6 +243,7 @@ class PlayerStore {
 
 	#applySdk(s: Spotify.PlaybackState) {
 		this.#activeDeviceId = this.#localDeviceId;
+		if (video.active) return;
 		this.deviceName = 'This device';
 		this.isPlaying = !s.paused;
 		this.shuffle = s.shuffle;
@@ -195,3 +269,19 @@ class PlayerStore {
 }
 
 export const player = new PlayerStore();
+
+function readMode(): MediaMode {
+	try {
+		return localStorage.getItem(MODE_KEY) === 'audio' ? 'audio' : 'video';
+	} catch {
+		return 'video';
+	}
+}
+
+function saveMode(mode: MediaMode) {
+	try {
+		localStorage.setItem(MODE_KEY, mode);
+	} catch {
+		// Private mode or storage blocked: the choice lasts for this session only.
+	}
+}

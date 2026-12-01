@@ -26,6 +26,8 @@
 	--text-subtle: #6f6990;
 	--border: rgb(255 255 255 / 0.08);
 	--danger: #ff6b8a;
+	/* Finished episodes. Shared by every theme, like --danger. */
+	--success: #4ade80;
 
 	--vinyl: #0c0b10;
 	--vinyl-groove: #1d1b25;

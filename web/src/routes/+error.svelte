@@ -5,6 +5,7 @@
 	import { navHistory } from '#lib/utils/nav-history.ts';
 	import { toasts } from '#lib/utils/toast.svelte.ts';
 	import { page } from '$app/state';
+	import LogoutSheet from '#lib/components/layout/LogoutSheet.svelte';
 	import Vinyl from '#lib/components/vinyl/Vinyl.svelte';
 	import { logout } from '#lib/spotify/token.ts';
 
@@ -28,11 +29,7 @@
 		location.reload();
 	}
 
-	async function signOut() {
-		busy = true;
-		await logout().catch(() => {});
-		location.href = '/login';
-	}
+	let loggingOut = $state(false);
 
 	/** Last resort: drop the service worker, its caches and the session, then start over. */
 	async function reset() {
@@ -43,7 +40,7 @@
 			const keys = (await caches?.keys()) ?? [];
 			await Promise.all(keys.map((k) => caches.delete(k)));
 			indexedDB?.deleteDatabase(IDB_NAME);
-			await logout();
+			await logout({ deleteData: true });
 		} catch {
 			// Keep going: a hard reload still helps.
 		}
@@ -75,7 +72,7 @@
 			</a>
 			<button
 				type="button"
-				onclick={signOut}
+				onclick={() => (loggingOut = true)}
 				disabled={busy}
 				class="rounded-full bg-surface px-6 py-2.5 text-sm font-semibold"
 			>
@@ -93,4 +90,5 @@
 
 		<p class="mt-2 text-xs text-subtle">{page.url.pathname}</p>
 	</main>
+	<LogoutSheet open={loggingOut} onclose={() => (loggingOut = false)} />
 {/if}

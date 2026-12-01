@@ -49,7 +49,13 @@ export function episode(raw: Raw, show?: Show): Episode | null {
 		durationMs: raw.duration_ms ?? 0,
 		explicit: !!raw.explicit,
 		description: stripHtml(raw.description ?? ''),
-		releaseDate: raw.release_date ?? ''
+		releaseDate: raw.release_date ?? '',
+		resume: raw.resume_point
+			? {
+					fullyPlayed: !!raw.resume_point.fully_played,
+					positionMs: raw.resume_point.resume_position_ms ?? 0
+				}
+			: undefined
 	};
 }
 
