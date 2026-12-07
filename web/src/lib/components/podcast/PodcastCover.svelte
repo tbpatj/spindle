@@ -129,7 +129,14 @@
 		/* Keep it square inside stretching flex rows. */
 		align-self: center;
 		container-type: inline-size;
+		/*
+		 * One background stack, top layer first. The bottom darkening (so the
+		 * title reads on any hue) is part of it rather than a separate overlay:
+		 * at fractional sizes (164.5px in a two-column grid) an overlay and the
+		 * box can round to different edges and leave a light seam.
+		 */
 		background:
+			linear-gradient(to bottom, transparent 45%, rgb(0 0 0 / 0.4)),
 			radial-gradient(110% 80% at 10% 0%, rgb(255 255 255 / 0.22), transparent 60%),
 			radial-gradient(
 				90% 90% at 100% 20%,
@@ -137,15 +144,11 @@
 				transparent 70%
 			),
 			linear-gradient(165deg, var(--amb) 0%, var(--amb-deep) 85%);
-		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
-	}
-
-	/* Darken the bottom so the title reads on any hue. */
-	.cover::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(to bottom, transparent 45%, rgb(0 0 0 / 0.4));
+		/*
+		 * Top highlight only. A full 1px white ring read as a pale bar across
+		 * the dark bottom, smeared over two device pixels on half-pixel edges.
+		 */
+		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
 	}
 
 	/* Bottom-right status badge on episode covers: finished or progress. */
