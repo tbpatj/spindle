@@ -3,12 +3,13 @@
   player and the shared track action sheet.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import BottomNav from '#lib/components/layout/BottomNav.svelte';
 	import TrackMenu from '#lib/components/media/TrackMenu.svelte';
 	import MiniPlayer from '#lib/components/player/MiniPlayer.svelte';
 	import NowPlaying from '#lib/components/player/NowPlaying.svelte';
 	import VideoStage from '#lib/components/player/VideoStage.svelte';
+	import { podcastPlays } from '#lib/library/podcast-plays.svelte.ts';
 	import { player } from '#lib/player/player.svelte.ts';
 	// Loaded up front so likes made anywhere update the saved Liked Songs list.
 	import '#lib/library/liked-songs.svelte.ts';
@@ -17,6 +18,12 @@
 
 	onMount(() => {
 		void player.init();
+	});
+
+	// Remember when each podcast was last playing, for Podcasts → Recently played.
+	$effect(() => {
+		const { track, contextUri, isPlaying } = player;
+		if (isPlaying) untrack(() => void podcastPlays.saw(track, contextUri));
 	});
 </script>
 

@@ -3,19 +3,24 @@
   Home → Podcasts: the podcasts the user follows, from the saved account
   data. Only loaded when this view is first opened; pull to refresh re-fetches
   the list, then re-checks the latest episodes that may have changed (see
-  latestEpisodes). The very first visit checks every show once.
+  latestEpisodes). The very first visit checks every show once. Sorting
+  (Recent by default) uses only saved data.
 -->
 <script lang="ts">
 	import PodcastGrid from '#lib/components/podcast/PodcastGrid.svelte';
+	import PodcastOrderChips from '#lib/components/podcast/PodcastOrderChips.svelte';
 	import PullToRefresh from '#lib/components/ui/PullToRefresh.svelte';
 	import { onMount } from 'svelte';
 	import { followedPodcasts } from '#lib/library/account.ts';
 	import { latestEpisodes } from '#lib/library/latest-episodes.svelte.ts';
+	import { savedPodcastOrder, sortShows } from '#lib/library/podcast-order.ts';
+	import { podcastPlays } from '#lib/library/podcast-plays.svelte.ts';
 	import CollectionStatus from './CollectionStatus.svelte';
 	import { loadOnMount } from './load';
 
 	loadOnMount(followedPodcasts);
 	onMount(() => {
+		void podcastPlays.loadSaved();
 		followedPodcasts
 			.load()
 			.then((shows) => latestEpisodes.ensure(shows))
@@ -27,12 +32,15 @@
 		await latestEpisodes.check(followedPodcasts.items);
 	}
 
-	const shows = $derived([...followedPodcasts.items].sort((a, b) => a.name.localeCompare(b.name)));
+	let order = $state(savedPodcastOrder());
+	// Re-sorts when saved dates or plays arrive (both are reactive state).
+	const shows = $derived(sortShows(followedPodcasts.items, order));
 </script>
 
 <PullToRefresh onrefresh={refresh}>
 	<main class="min-h-[70dvh] pt-3">
 		{#if followedPodcasts.loaded}
+			<PodcastOrderChips bind:order />
 			<PodcastGrid {shows} empty="Podcasts you follow on Spotify will show up here." />
 		{/if}
 		<CollectionStatus collections={[followedPodcasts]} />

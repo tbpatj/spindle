@@ -1,7 +1,7 @@
 <!--
   @component
-  One episode: small cover, title, "Nov 3 • 45 min". The cover gets a green
-  check once played, or a progress ring while part-way through. Tapping plays it within
+  One episode: small cover, title, "Nov 3 • 45 min". The cover's corner
+  badge is a green check once played, or a progress ring while part-way through. Tapping plays it within
   its show (so the next episode follows), or pauses/resumes if it's current.
 -->
 <script lang="ts">
@@ -53,7 +53,7 @@
 			name={show.name}
 			size="3.25rem"
 			active={current && player.isPlaying}
-			progress={started ? { state: 'started', fraction: started } : null}
+			played={started}
 			finished={episode.resume?.fullyPlayed}
 		/>
 	{/snippet}

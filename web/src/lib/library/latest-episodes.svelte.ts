@@ -14,6 +14,8 @@
  *   still change). Finished, unchanged shows cost nothing.
  * - Opening a podcast updates its entry from the episodes the page loads
  *   anyway (`record`), with no extra request.
+ * - Entries saved before the release date was kept get it once, on the next
+ *   visit (`ensure`); after that, sorting by "Recent" costs nothing.
  *
  * Progress needs the user-read-playback-position scope. Sessions from before
  * it was added get no resume data, so nothing is marked until a new sign-in.
@@ -33,6 +35,8 @@ export interface LatestEpisode {
 	/** The show's episode count when this was saved. */
 	total: number;
 	episodeId: string | null;
+	/** The latest episode's release date ("2026-11-30"); sorts Podcasts by Recent. */
+	releaseDate?: string;
 	durationMs: number;
 	/** Undefined when Spotify sent no resume point (missing scope). */
 	resume?: Resume;
@@ -62,9 +66,25 @@ class LatestEpisodes {
 		return this.#read;
 	}
 
-	/** First visit: check every show once. Later visits: nothing. */
+	/**
+	 * Opening Podcasts: check only shows with nothing saved yet (the first
+	 * visit, or entries from before release dates were kept). Usually nothing.
+	 */
 	async ensure(shows: Show[]) {
-		if (!(await this.loadSaved()) && shows.length) await this.check(shows, true);
+		await this.loadSaved();
+		const missing = shows.filter((s) => this.byShow[s.id]?.releaseDate === undefined);
+		if (missing.length) await this.check(missing, true);
+	}
+
+	/** The saved latest release date of a show, or '' when unknown. */
+	releaseDate(showId: string): string {
+		return this.byShow[showId]?.releaseDate ?? '';
+	}
+
+	/** Whether the user has started or finished the show's latest episode. */
+	heard(showId: string): boolean {
+		const r = this.byShow[showId]?.resume;
+		return !!r && (r.fullyPlayed || r.positionMs > 0);
 	}
 
 	/**
@@ -132,6 +152,7 @@ function entry(show: Show, latest: Episode | null): LatestEpisode {
 	return {
 		total: show.totalEpisodes,
 		episodeId: latest?.id ?? null,
+		releaseDate: latest?.releaseDate ?? '',
 		durationMs: latest?.durationMs ?? 0,
 		resume: latest?.resume
 	};
