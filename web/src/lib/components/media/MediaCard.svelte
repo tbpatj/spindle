@@ -21,6 +21,8 @@
 		fill?: boolean;
 		/** Songs are vinyl (default); playlists and albums a sleeve; artists an avatar. */
 		cover?: Cover;
+		/** Sleeve color picked by the user (see SLEEVE_TONES). */
+		tone?: number | null;
 		/** Replaces the cover (e.g. a podcast cover). */
 		art?: Snippet;
 		/** Show the title under the cover. Off when the art already shows it. */
@@ -36,6 +38,7 @@
 		spinning = false,
 		fill = false,
 		cover = 'vinyl',
+		tone = null,
 		art,
 		caption = true
 	}: Props = $props();
@@ -55,7 +58,7 @@
 	{#if art}
 		{@render art()}
 	{:else if cover === 'sleeve'}
-		<RecordSleeve {seed} size="100%" {title} />
+		<RecordSleeve {seed} {tone} size="100%" {title} />
 	{:else if cover === 'avatar'}
 		<span class="grid aspect-square w-full place-items-center p-1.5">
 			<ArtistAvatar name={seed} size="100%" />

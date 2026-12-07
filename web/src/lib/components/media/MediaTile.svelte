@@ -19,6 +19,8 @@
 		active?: boolean;
 		/** Playlists are sleeves; songs vinyl (default). */
 		cover?: Cover;
+		/** Sleeve color picked by the user (see SLEEVE_TONES). */
+		tone?: number | null;
 		art?: Snippet;
 	}
 
@@ -29,6 +31,7 @@
 		seed = title,
 		active = false,
 		cover = 'vinyl',
+		tone = null,
 		art
 	}: Props = $props();
 </script>
@@ -45,7 +48,7 @@
 		{#if art}
 			{@render art()}
 		{:else if cover === 'sleeve'}
-			<RecordSleeve {seed} size="2.9rem" />
+			<RecordSleeve {seed} {tone} size="2.9rem" />
 		{:else}
 			<Vinyl {seed} size="2.75rem" spinning={active} />
 		{/if}

@@ -1,24 +1,21 @@
 <!--
   @component
   Two-column quick-access grid: Liked Songs first (unless `liked` is false),
-  then the given playlists. Playlists made by Spotify play when tapped.
+  then the given playlist tiles. Tiles without a page play when tapped.
 -->
 <script lang="ts">
 	import Heart from '@lucide/svelte/icons/heart';
 	import MediaTile from '#lib/components/media/MediaTile.svelte';
-	import { isSpotifyOwned } from '#lib/library/owner.ts';
 	import { player } from '#lib/player/player.svelte.ts';
-	import { startFrom } from '#lib/player/queue.ts';
-	import type { PlaylistSummary } from '#lib/spotify/types.ts';
-	import { toasts } from '#lib/utils/toast.svelte.ts';
+	import type { PlaylistTile } from './playlist-tiles';
 
-	let { playlists, liked = true }: { playlists: PlaylistSummary[]; liked?: boolean } = $props();
-
-	function play(uri: string) {
-		startFrom({ kind: 'context', uri, tracks: [] }, { shuffle: false }).catch((e) =>
-			toasts.error(e)
-		);
+	interface Props {
+		tiles: PlaylistTile[];
+		liked?: boolean;
+		onplay: (uri: string) => void;
 	}
+
+	let { tiles, liked = true, onplay }: Props = $props();
 </script>
 
 <div class="grid grid-cols-2 gap-2 px-4">
@@ -33,14 +30,14 @@
 			{/snippet}
 		</MediaTile>
 	{/if}
-	{#each playlists as p (p.id)}
-		{@const spotify = isSpotifyOwned(p)}
+	{#each tiles as t (t.id)}
 		<MediaTile
 			cover="sleeve"
-			title={p.name}
-			href={spotify ? undefined : `/playlist/${p.id}`}
-			onclick={spotify ? () => play(p.uri) : undefined}
-			active={player.isPlaying && player.contextUri === p.uri}
+			title={t.title}
+			tone={t.tone}
+			href={t.href}
+			onclick={t.href ? undefined : () => onplay(t.uri)}
+			active={player.isPlaying && player.contextUri === t.uri}
 		/>
 	{/each}
 </div>

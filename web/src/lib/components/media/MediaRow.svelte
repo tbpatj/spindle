@@ -22,6 +22,8 @@
 		vinylSize?: string;
 		/** Songs are vinyl (default); playlists and albums a sleeve; artists an avatar. */
 		cover?: Cover;
+		/** Sleeve color picked by the user (see SLEEVE_TONES). */
+		tone?: number | null;
 		/** Replaces the cover (e.g. a podcast cover). */
 		art?: Snippet;
 		/** Content before the title (e.g. a now-playing glyph). */
@@ -40,6 +42,7 @@
 		spinning = false,
 		vinylSize = '3.25rem',
 		cover = 'vinyl',
+		tone = null,
 		art,
 		lead,
 		subtitle,
@@ -59,7 +62,7 @@
 		{#if art}
 			{@render art()}
 		{:else if cover === 'sleeve'}
-			<RecordSleeve {seed} size={vinylSize} />
+			<RecordSleeve {seed} {tone} size={vinylSize} />
 		{:else if cover === 'avatar'}
 			<ArtistAvatar name={seed} size={vinylSize} />
 		{:else}

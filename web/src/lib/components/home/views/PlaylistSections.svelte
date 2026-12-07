@@ -1,27 +1,31 @@
 <!--
   @component
   Liked Songs + top playlists grid, then the rest of the playlists as a shelf.
-  Playlists made by Spotify play when tapped (their songs can't be listed).
+  Playlists made by Spotify and ones added by link play when tapped (their
+  songs can't be listed).
 -->
 <script lang="ts">
 	import QuickGrid from '#lib/components/home/QuickGrid.svelte';
+	import { playlistTiles } from '#lib/components/home/playlist-tiles.ts';
 	import MediaCard from '#lib/components/media/MediaCard.svelte';
 	import Shelf from '#lib/components/media/Shelf.svelte';
-	import { isSpotifyOwned } from '#lib/library/owner.ts';
+	import type { LinkPin } from '#lib/library/link-pins.svelte.ts';
 	import { startFrom } from '#lib/player/queue.ts';
 	import type { PlaylistSummary } from '#lib/spotify/types.ts';
-	import { plural } from '#lib/utils/format.ts';
 	import { toasts } from '#lib/utils/toast.svelte.ts';
 
 	interface Props {
 		playlists: PlaylistSummary[];
+		/** Playlists added by link, shown first. */
+		pins?: LinkPin[];
 		/** Lead the grid with Liked Songs. */
 		liked?: boolean;
 		title?: string;
 	}
 
-	let { playlists, liked = true, title = 'Your playlists' }: Props = $props();
+	let { playlists, pins = [], liked = true, title = 'Your playlists' }: Props = $props();
 
+	const tiles = $derived(playlistTiles(playlists, pins));
 	const gridSize = $derived(liked ? 7 : 8);
 
 	function play(uri: string) {
@@ -31,25 +35,18 @@
 	}
 </script>
 
-<QuickGrid playlists={playlists.slice(0, gridSize)} {liked} />
-{#if playlists.length > gridSize}
+<QuickGrid tiles={tiles.slice(0, gridSize)} {liked} onplay={play} />
+{#if tiles.length > gridSize}
 	<Shelf {title}>
-		{#each playlists.slice(gridSize) as p (p.id)}
-			{#if isSpotifyOwned(p)}
-				<MediaCard
-					title={p.name}
-					subtitle="By Spotify · tap to play"
-					cover="sleeve"
-					onclick={() => play(p.uri)}
-				/>
-			{:else}
-				<MediaCard
-					title={p.name}
-					subtitle={plural(p.total, 'song')}
-					cover="sleeve"
-					href="/playlist/{p.id}"
-				/>
-			{/if}
+		{#each tiles.slice(gridSize) as t (t.id)}
+			<MediaCard
+				title={t.title}
+				subtitle={t.subtitle}
+				cover="sleeve"
+				tone={t.tone}
+				href={t.href}
+				onclick={t.href ? undefined : () => play(t.uri)}
+			/>
 		{/each}
 	</Shelf>
 {/if}

@@ -23,3 +23,8 @@ export async function getPlaylistTracks(
 export function addToPlaylist(id: string, uris: string[]): Promise<void> {
 	return api(`/playlists/${encodeURIComponent(id)}/items`, { method: 'POST', body: { uris } });
 }
+
+/** A new, empty private playlist on the user's account (2026 path: POST /me/playlists). */
+export async function createPlaylist(name: string): Promise<PlaylistSummary> {
+	return n.playlist(await api('/me/playlists', { method: 'POST', body: { name, public: false } }));
+}

@@ -9,6 +9,7 @@
 	import RecentShelf from '#lib/components/home/RecentShelf.svelte';
 	import PullToRefresh from '#lib/components/ui/PullToRefresh.svelte';
 	import { followedArtists, newReleases, playlists, recentlyPlayed } from '#lib/library/account.ts';
+	import { linkPins } from '#lib/library/link-pins.svelte.ts';
 	import CollectionStatus from './CollectionStatus.svelte';
 	import { loadOnMount } from './load';
 	import PlaylistSections from './PlaylistSections.svelte';
@@ -27,7 +28,7 @@
 
 <PullToRefresh onrefresh={refresh}>
 	<main class="min-h-[70dvh] pt-1">
-		<PlaylistSections playlists={playlists.items} />
+		<PlaylistSections playlists={playlists.items} pins={linkPins.items} />
 		<RecentShelf tracks={recentlyPlayed.items} />
 		<FollowingShelf artists={followedArtists.items} releases={newReleases.items} />
 		<CollectionStatus {collections} />

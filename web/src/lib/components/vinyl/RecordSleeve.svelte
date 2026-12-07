@@ -22,6 +22,8 @@
 		withRecord?: boolean;
 		playing?: boolean;
 		class?: string;
+		/** A chosen color (one of SLEEVE_TONES) instead of the one hashed from `seed`. */
+		tone?: number | null;
 	}
 
 	let {
@@ -31,7 +33,8 @@
 		sub,
 		withRecord = false,
 		playing = false,
-		class: className = ''
+		class: className = '',
+		tone = null
 	}: Props = $props();
 </script>
 
@@ -45,7 +48,7 @@
 			<Vinyl {seed} size="100%" spinning={playing} label={title} sublabel={sub} />
 		</div>
 	{/if}
-	<div class="sleeve ambience absolute inset-0 overflow-hidden" style={ambienceVars(seed)}>
+	<div class="sleeve ambience absolute inset-0 overflow-hidden" style={ambienceVars(seed, tone)}>
 		<span class="absolute rounded-full ring"></span>
 		{#if title}
 			<span class="text title">{title}</span>

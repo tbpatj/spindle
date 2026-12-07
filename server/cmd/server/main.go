@@ -16,6 +16,7 @@ import (
 	"spindle/server/internal/auth"
 	"spindle/server/internal/config"
 	"spindle/server/internal/httpx"
+	"spindle/server/internal/oembed"
 	"spindle/server/internal/session"
 	"spindle/server/internal/spotify"
 	"spindle/server/internal/web"
@@ -48,6 +49,8 @@ func run() error {
 		},
 		Sessions: sessions,
 	}).Routes(mux)
+
+	(&oembed.Handler{HTTP: &http.Client{Timeout: 5 * time.Second}}).Routes(mux)
 
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})

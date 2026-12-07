@@ -41,8 +41,18 @@ export function ambienceOf(name: string): Ambience {
 	return result;
 }
 
-/** Inline style for an element with the `ambience` class. */
-export function ambienceVars(name: string | undefined | null): string {
+/**
+ * Sleeve colors a user can pick: evenly spaced positions across the theme's
+ * hue band, so every choice fits whichever theme is active.
+ */
+export const SLEEVE_TONES = [-1, -0.6, -0.2, 0.2, 0.6, 1];
+
+/**
+ * Inline style for an element with the `ambience` class. `tone` (one of
+ * SLEEVE_TONES) overrides the color hashed from the name.
+ */
+export function ambienceVars(name: string | undefined | null, tone?: number | null): string {
+	if (tone != null) return `--amb-t:${tone};--amb-lift:0`;
 	if (!name) return '';
 	const { t, lift } = ambienceOf(name);
 	return `--amb-t:${t};--amb-lift:${lift}`;

@@ -1,9 +1,11 @@
 <!--
   @component
-  Yours · Saved for Home → Playlists. Remembers the choice on this device.
-  Filtering reads saved data only, so switching never makes a request.
+  Yours · Saved for Home → Playlists, and an Add button at the end.
+  Remembers the choice on this device. Filtering reads saved data only, so
+  switching never makes a request.
 -->
 <script lang="ts">
+	import Plus from '@lucide/svelte/icons/plus';
 	import Chip from '#lib/components/ui/Chip.svelte';
 	import {
 		PLAYLIST_FILTERS,
@@ -11,7 +13,7 @@
 		type PlaylistFilter
 	} from '#lib/library/playlist-filter.ts';
 
-	let { filter = $bindable() }: { filter: PlaylistFilter } = $props();
+	let { filter = $bindable(), onadd }: { filter: PlaylistFilter; onadd: () => void } = $props();
 
 	function pick(next: PlaylistFilter) {
 		filter = next;
@@ -27,4 +29,8 @@
 	{#each PLAYLIST_FILTERS as f (f.id)}
 		<Chip selected={filter === f.id} onclick={() => pick(f.id)}>{f.label}</Chip>
 	{/each}
+	<span class="ml-auto"></span>
+	<Chip onclick={onadd}>
+		<Plus size={16} class="mr-1 -ml-1" aria-hidden="true" />Add playlist
+	</Chip>
 </div>

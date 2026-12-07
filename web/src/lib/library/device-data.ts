@@ -1,6 +1,6 @@
 /**
  * Everything Spindle saves on the device for the signed-in account: the
- * profile (localStorage) and the saved collections, liked songs and playlist
+ * profile and playlists added by link (localStorage) and the saved collections, liked songs and playlist
  * tracks (IndexedDB). Logging out asks whether to delete it.
  *
  * Kept data is reused as-is on the next sign-in: nothing is refetched.
@@ -9,6 +9,7 @@
  * once (see verifyKeptAccount) and deletes the data if it isn't the same.
  * Theme and the audio/video choice are device settings and always stay.
  */
+import { linkPins } from './link-pins.svelte';
 import { clearSavedPlaylists } from './playlist-cache';
 import { OWNER_GUESS_KEY } from './owner';
 import { clearSavedCollections } from './saved-collection.svelte';
@@ -22,6 +23,7 @@ const ACCOUNT_KEYS = [ME_KEY, ME_RETRY_KEY, OWNER_GUESS_KEY, VERIFY_KEY];
 
 export async function clearAccountData(): Promise<void> {
 	for (const key of ACCOUNT_KEYS) remove(key);
+	linkPins.clear();
 	await Promise.all([clearSavedCollections(), clearSavedPlaylists()]);
 }
 
