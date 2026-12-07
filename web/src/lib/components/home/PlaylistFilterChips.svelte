@@ -1,6 +1,6 @@
 <!--
   @component
-  Yours · Saved for Home → Playlists, and an Add button at the end.
+  Yours · Saved · Linked for Home → Playlists, and an Add button at the end.
   Remembers the choice on this device. Filtering reads saved data only, so
   switching never makes a request.
 -->
@@ -31,6 +31,6 @@
 	{/each}
 	<span class="ml-auto"></span>
 	<Chip onclick={onadd}>
-		<Plus size={16} class="mr-1 -ml-1" aria-hidden="true" />Add playlist
+		<Plus size={16} class="mr-1 -ml-1" aria-hidden="true" />Add
 	</Chip>
 </div>

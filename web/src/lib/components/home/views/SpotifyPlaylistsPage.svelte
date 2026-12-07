@@ -1,8 +1,7 @@
 <!--
   @component
-  Home → Playlists: the saved playlist list, split into the user's own
-  playlists and the ones they saved (plus playlists added by link). Pull to
-  refresh re-fetches the list.
+  Home → Playlists: Yours and Saved split the saved playlist list; Linked
+  shows the playlists added by link. Pull to refresh re-fetches the list.
 -->
 <script lang="ts">
 	import { page } from '$app/state';
@@ -27,7 +26,7 @@
 	const shown = $derived(filterPlaylists(playlists.items, filter, page.data.me?.id ?? ''));
 
 	function added(kind: 'link' | 'new') {
-		filter = kind === 'link' ? 'saved' : 'yours';
+		filter = kind === 'link' ? 'linked' : 'yours';
 		savePlaylistFilter(filter);
 	}
 </script>
@@ -37,18 +36,35 @@
 		<PlaylistFilterChips bind:filter onadd={() => (adding = true)} />
 		{#if filter === 'yours'}
 			<PlaylistSections playlists={shown} />
-		{:else if shown.length || linkPins.items.length}
+		{:else if filter === 'saved'}
+			{#if shown.length}
+				<PlaylistSections playlists={shown} liked={false} title="Saved playlists" />
+			{:else if playlists.loaded}
+				<p class="px-4 py-8 text-center text-sm text-muted">
+					Playlists you save in Spotify show up here. Spotify's own mixes don't; add those under
+					Linked.
+				</p>
+			{/if}
+		{:else if linkPins.items.length}
 			<PlaylistSections
-				playlists={shown}
+				playlists={[]}
 				pins={linkPins.items}
 				liked={false}
-				title="Saved playlists"
+				title="Linked playlists"
 			/>
-		{:else if playlists.loaded}
-			<p class="px-4 py-8 text-center text-sm text-muted">
-				Playlists you save in Spotify show up here. For Spotify's own mixes, tap Add playlist and
-				paste the mix's link.
-			</p>
+		{:else}
+			<div class="flex flex-col items-center gap-3 px-6 py-8 text-center">
+				<p class="text-sm text-muted">
+					Paste a Spotify playlist link, like one of your mixes, and it plays from here.
+				</p>
+				<button
+					type="button"
+					class="h-10 pressable rounded-full bg-primary px-5 text-sm font-semibold text-on-primary"
+					onclick={() => (adding = true)}
+				>
+					Add a link
+				</button>
+			</div>
 		{/if}
 		<CollectionStatus collections={[playlists]} />
 	</main>
