@@ -36,7 +36,10 @@ export async function getShow(id: string): Promise<Show> {
 
 /** A show's newest episode (one request), or null if it has none. */
 export async function getLatestEpisode(show: Show): Promise<Episode | null> {
-	return (await getShowEpisodes(show, 0, 1)).items[0] ?? null;
+	const page = await getShowEpisodes(show, 0, 1);
+	if (page.items[0] || !page.total) return page.items[0] ?? null;
+	// Spotify sends null for an episode unavailable here; look a little further.
+	return (await getShowEpisodes(show, 0, 5)).items[0] ?? null;
 }
 
 /** Episodes, newest first, in the app's Track shape (see normalize.episode). */

@@ -1,7 +1,7 @@
 <!--
   @component
-  A followed podcast as a card: cover rectangle and name (no publisher line).
-  Links to the podcast page. The cover marks a new or half-heard latest episode,
+  A followed podcast as a card: just the cover rectangle, which already shows
+  the name (no caption or publisher line underneath). Links to the podcast page. The cover marks a new or half-heard latest episode,
   from what latestEpisodes has saved (reading it never fetches). `fill` for grids, default width for shelves.
 -->
 <script lang="ts">
@@ -23,7 +23,7 @@
 	);
 </script>
 
-<MediaCard title={show.name} href="/podcast/{show.id}" {fill}>
+<MediaCard title={show.name} caption={false} href="/podcast/{show.id}" {fill}>
 	{#snippet art()}
 		<PodcastCover name={show.name} titled active={player.contextUri === show.uri} {progress} />
 		{#if note}<span class="sr-only">{note}</span>{/if}

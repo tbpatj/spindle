@@ -23,6 +23,8 @@
 		cover?: Cover;
 		/** Replaces the cover (e.g. a podcast cover). */
 		art?: Snippet;
+		/** Show the title under the cover. Off when the art already shows it. */
+		caption?: boolean;
 	}
 
 	let {
@@ -34,7 +36,8 @@
 		spinning = false,
 		fill = false,
 		cover = 'vinyl',
-		art
+		art,
+		caption = true
 	}: Props = $props();
 </script>
 
@@ -62,9 +65,13 @@
 			<Vinyl {seed} size="100%" {spinning} label={title} />
 		</span>
 	{/if}
-	<span class={['truncate text-[13px] font-semibold', cover === 'avatar' && 'text-center']}>
-		{title}
-	</span>
+	{#if caption}
+		<span class={['truncate text-[13px] font-semibold', cover === 'avatar' && 'text-center']}>
+			{title}
+		</span>
+	{:else}
+		<span class="sr-only">{title}</span>
+	{/if}
 	{#if subtitle}
 		<span class={['-mt-1.5 line-clamp-2 text-xs text-muted', cover === 'avatar' && 'text-center']}>
 			{subtitle}

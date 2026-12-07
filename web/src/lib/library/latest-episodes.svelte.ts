@@ -14,8 +14,11 @@
  *   still change). Finished, unchanged shows cost nothing.
  * - Opening a podcast updates its entry from the episodes the page loads
  *   anyway (`record`), with no extra request.
- * - Entries saved before the release date was kept get it once, on the next
- *   visit (`ensure`); after that, sorting by "Recent" costs nothing.
+ * - Shows with no saved release date yet (first visit, new follows, entries
+ *   from before dates were kept) are fetched when Podcasts opens (`ensure`).
+ *   That backfill is paced, and if Spotify's rate limit stops it, it resumes
+ *   on its own when the cooldown ends (`backfill` says how many are left).
+ *   Until then those shows sort last under "Recent".
  *
  * Progress needs the user-read-playback-position scope. Sessions from before
  * it was added get no resume data, so nothing is marked until a new sign-in.
@@ -29,7 +32,11 @@ import { idbGet, idbSet } from '#lib/utils/idb.ts';
 const KEY = 'c:latest-episodes';
 const VERSION = 1;
 /** Requests in flight at once during a check, to stay clear of rate limits. */
-const CONCURRENCY = 4;
+const CONCURRENCY = 2;
+/** Pause after each request in a check, per worker (so ~4 requests a second). */
+const GAP_MS = 250;
+/** Extra wait after a rate-limit cooldown before resuming the backfill. */
+const RESUME_SLACK_MS = 1500;
 
 export interface LatestEpisode {
 	/** The show's episode count when this was saved. */
@@ -53,7 +60,13 @@ interface Saved {
 class LatestEpisodes {
 	byShow = $state.raw<Record<string, LatestEpisode>>({});
 	checking = $state(false);
+	/** Shows still waiting for a release date; `resumeAt` is set while rate limited. */
+	backfill = $state<{ left: number; resumeAt: number } | null>(null);
 	#read: Promise<boolean> | null = null;
+	#resume: ReturnType<typeof setTimeout> | null = null;
+	#backfilling: Promise<void> | null = null;
+	/** Set when the Podcasts view closes, so a later rate limit doesn't schedule a resume. */
+	#stopped = false;
 
 	/** Saved entries only (no requests). Resolves whether anything was saved. */
 	loadSaved(): Promise<boolean> {
@@ -70,10 +83,35 @@ class LatestEpisodes {
 	 * Opening Podcasts: check only shows with nothing saved yet (the first
 	 * visit, or entries from before release dates were kept). Usually nothing.
 	 */
-	async ensure(shows: Show[]) {
+	ensure(shows: Show[]): Promise<void> {
+		// One backfill at a time (opening the view and refreshing can overlap).
+		this.#backfilling ??= this.#backfill(shows).finally(() => (this.#backfilling = null));
+		return this.#backfilling;
+	}
+
+	async #backfill(shows: Show[]) {
+		this.stopBackfill();
+		this.#stopped = false;
 		await this.loadSaved();
-		const missing = shows.filter((s) => this.byShow[s.id]?.releaseDate === undefined);
-		if (missing.length) await this.check(missing, true);
+		const missing = shows.filter((s) => this.#unknown(s));
+		if (!missing.length) return void (this.backfill = null);
+		this.backfill = { left: missing.length, resumeAt: 0 };
+		const limited = await this.check(missing, true);
+		const left = shows.filter((s) => this.#unknown(s)).length;
+		if (!limited || !left || this.#stopped) return void (this.backfill = null);
+		// Rate limited part-way: pick up where it stopped once the cooldown ends.
+		this.backfill = { left, resumeAt: limited.until };
+		this.#resume = setTimeout(
+			() => void this.ensure(shows),
+			Math.max(0, limited.until - Date.now()) + RESUME_SLACK_MS
+		);
+	}
+
+	/** Stop a scheduled backfill resume (the Podcasts view closed). */
+	stopBackfill() {
+		this.#stopped = true;
+		if (this.#resume) clearTimeout(this.#resume);
+		this.#resume = null;
 	}
 
 	/** The saved latest release date of a show, or '' when unknown. */
@@ -89,28 +127,43 @@ class LatestEpisodes {
 
 	/**
 	 * Re-check the shows that may have changed (see the file comment), or
-	 * every show with `all`. Stops early on a rate limit, keeping what it got.
+	 * every show with `all`. Each result shows up as soon as it arrives; the
+	 * device copy is written once at the end. Stops early on a rate limit,
+	 * keeping what it got, and returns that error (null otherwise).
 	 */
-	async check(shows: Show[], all = false) {
+	async check(shows: Show[], all = false): Promise<RateLimitError | null> {
 		await this.loadSaved();
 		const due = all ? shows : shows.filter((s) => this.#due(s));
-		if (!due.length) return;
+		if (!due.length) return null;
 		this.checking = true;
-		const found: Record<string, LatestEpisode> = {};
+		let got = 0;
 		try {
 			await pool(due, CONCURRENCY, async (show) => {
 				try {
-					found[show.id] = entry(show, await getLatestEpisode(show));
+					const wasUnknown = this.#unknown(show);
+					const latest = await getLatestEpisode(show);
+					this.byShow = { ...this.byShow, [show.id]: entry(show, latest) };
+					got++;
+					if (wasUnknown && this.backfill?.left)
+						this.backfill = { ...this.backfill, left: this.backfill.left - 1 };
 				} catch (e) {
 					// One unavailable show shouldn't stop the rest; a rate limit should.
 					if (e instanceof RateLimitError) throw e;
 				}
+				await new Promise((r) => setTimeout(r, GAP_MS));
 			});
+			return null;
 		} catch (e) {
-			if (!(e instanceof RateLimitError)) throw e;
+			if (e instanceof RateLimitError) {
+				console.warn(
+					`[spindle] latest episodes: rate limited after ${got} of ${due.length}; resumes in ${Math.ceil((e.until - Date.now()) / 1000)}s`
+				);
+				return e;
+			}
+			throw e;
 		} finally {
 			this.checking = false;
-			await this.#merge(found);
+			if (got) this.#save();
 		}
 	}
 
@@ -139,11 +192,21 @@ class LatestEpisodes {
 		return !e.resume?.fullyPlayed;
 	}
 
+	/** No release date saved yet: the backfill fetches it. */
+	#unknown(show: Show): boolean {
+		return this.byShow[show.id]?.releaseDate === undefined;
+	}
+
 	/** Waits for the saved copy first, so a merge never overwrites it with less. */
 	async #merge(found: Record<string, LatestEpisode>) {
 		if (!Object.keys(found).length) return;
 		await this.loadSaved();
 		this.byShow = { ...this.byShow, ...found };
+		this.#save();
+	}
+
+	/** Callers have awaited loadSaved, so byShow already holds the device copy. */
+	#save() {
 		void idbSet(KEY, { v: VERSION, shows: this.byShow } satisfies Saved);
 	}
 }

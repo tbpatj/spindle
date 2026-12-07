@@ -10,7 +10,9 @@
 	import PodcastGrid from '#lib/components/podcast/PodcastGrid.svelte';
 	import PodcastOrderChips from '#lib/components/podcast/PodcastOrderChips.svelte';
 	import PullToRefresh from '#lib/components/ui/PullToRefresh.svelte';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
+	import { clock } from '#lib/player/clock.svelte.ts';
+	import { waitText } from '#lib/spotify/rate-limit.svelte.ts';
 	import { followedPodcasts } from '#lib/library/account.ts';
 	import { latestEpisodes } from '#lib/library/latest-episodes.svelte.ts';
 	import { savedPodcastOrder, sortShows } from '#lib/library/podcast-order.ts';
@@ -27,10 +29,18 @@
 			.catch(() => {});
 	});
 
+	// A backfill waiting out a rate limit only resumes while this view is open.
+	onDestroy(() => latestEpisodes.stopBackfill());
+
 	async function refresh() {
 		await followedPodcasts.refresh();
 		await latestEpisodes.check(followedPodcasts.items);
+		// New follows (or shows the backfill hasn't reached) get their dates too.
+		void latestEpisodes.ensure(followedPodcasts.items);
 	}
+
+	const backfill = $derived(latestEpisodes.backfill);
+	const waiting = $derived(backfill && backfill.resumeAt ? backfill.resumeAt - clock.now : 0);
 
 	let order = $state(savedPodcastOrder());
 	// Re-sorts when saved dates or plays arrive (both are reactive state).
@@ -41,6 +51,18 @@
 	<main class="min-h-[70dvh] pt-3">
 		{#if followedPodcasts.loaded}
 			<PodcastOrderChips bind:order />
+			{#if backfill && order === 'recent'}
+				<p class="-mt-2 px-4 pb-3 text-xs text-muted" role="status">
+					{#if waiting > 0}
+						Spotify asked Spindle to slow down. Getting dates for {backfill.left} more
+						{backfill.left === 1 ? 'podcast' : 'podcasts'} in {waitText(waiting)}; they're at the
+						end until then.
+					{:else}
+						Getting latest episode dates for {backfill.left}
+						{backfill.left === 1 ? 'podcast' : 'podcasts'}…
+					{/if}
+				</p>
+			{/if}
 			<PodcastGrid {shows} empty="Podcasts you follow on Spotify will show up here." />
 		{/if}
 		<CollectionStatus collections={[followedPodcasts]} />
