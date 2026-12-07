@@ -14,6 +14,15 @@ export function isMine(p: PlaylistSummary, meId: string): boolean {
 	return !!id && p.ownerId === id;
 }
 
+/**
+ * Made by Spotify (mixes like Daily Mix or Workout Mix, editorial lists).
+ * The Web API won't list their songs for this app (404), but they still
+ * play, so taps on them start playback instead of opening the playlist.
+ */
+export function isSpotifyOwned(p: PlaylistSummary): boolean {
+	return p.ownerId === 'spotify';
+}
+
 /** Without the profile, assume the user is whoever owns most of their library. */
 export function likelyOwner(playlists: PlaylistSummary[]): string {
 	const counts = new Map<string, number>();
