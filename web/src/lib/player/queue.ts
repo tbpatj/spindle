@@ -11,6 +11,7 @@
  * items, or to clear the queue. Queued songs survive starting a new playlist,
  * exactly as in the Spotify app.
  */
+import { ApiError } from '#lib/spotify/client.ts';
 import * as remote from '#lib/spotify/player.ts';
 import type { PlaySource, Track } from '#lib/spotify/types.ts';
 import { shuffled } from '#lib/utils/shuffle.ts';
@@ -26,9 +27,14 @@ export type TapResult = 'queued' | 'started';
 export async function tapTrack(track: Track, source: PlaySource): Promise<TapResult> {
 	// Songs can't queue behind an episode playing in the video embed.
 	if (player.isPlaying && player.track && !video.active) {
-		await remote.addToQueue(track.uri);
-		player.upNext = [...player.upNext, track];
-		return 'queued';
+		try {
+			await remote.addToQueue(track.uri);
+			player.upNext = [...player.upNext, track];
+			return 'queued';
+		} catch (e) {
+			// 404: the device that was playing is gone (see player.withDevice).
+			if (!(e instanceof ApiError && e.status === 404)) throw e;
+		}
 	}
 	await startFrom(source, { first: track, shuffle: true });
 	return 'started';
@@ -52,12 +58,14 @@ export async function startFrom(source: PlaySource, { first, shuffle }: StartOpt
 	}
 
 	if (video.active) video.stop();
-	const deviceId = await player.targetDevice();
 
 	if (source.kind === 'context') {
 		// Artist contexts can't start at a given song; Spotify picks the first.
 		const offsetUri = source.uri.startsWith('spotify:artist:') ? undefined : lead?.uri;
-		await remote.play({ deviceId, contextUri: source.uri, offsetUri });
+		const deviceId = await player.withDevice(async (deviceId) => {
+			await remote.play({ deviceId, contextUri: source.uri, offsetUri });
+			return deviceId;
+		});
 		// Applied after play so the device is active; current song stays first.
 		await remote.setShuffle(shuffle, deviceId).catch(() => {});
 		if (!offsetUri) return void setTimeout(() => player.sync(), 800);
@@ -65,7 +73,10 @@ export async function startFrom(source: PlaySource, { first, shuffle }: StartOpt
 		const rest = source.tracks.filter((t) => t.uri !== lead?.uri);
 		const ordered = shuffle ? shuffled(rest) : rest;
 		const uris = [lead, ...ordered].filter(Boolean).map((t) => t!.uri);
-		await remote.play({ deviceId, uris: uris.slice(0, MAX_URIS) });
+		const deviceId = await player.withDevice(async (deviceId) => {
+			await remote.play({ deviceId, uris: uris.slice(0, MAX_URIS) });
+			return deviceId;
+		});
 		await remote.setShuffle(false, deviceId).catch(() => {});
 	}
 	if (lead) player.markStarted(lead);

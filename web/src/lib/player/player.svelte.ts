@@ -24,6 +24,8 @@ export const isEpisode = (t: Track | null | undefined) => !!t?.uri.startsWith('s
 const POLL_MS = 4000;
 /** After a 429 on the player state, poll it again only after this long. */
 const POLL_BACKOFF_MS = 60_000;
+/** How long to wait for the in-browser player to come back after reconnecting. */
+const RECONNECT_TIMEOUT_MS = 8000;
 
 export class NoDeviceError extends Error {
 	constructor(sdkStatus: SdkStatus) {
@@ -60,6 +62,8 @@ class PlayerStore {
 	#localDeviceId: string | null = null;
 	#activeDeviceId: string | null = null;
 	#sdk: Spotify.Player | null = null;
+	#reconnecting: Promise<string | null> | null = null;
+	#readyWaiters: ((id: string) => void)[] = [];
 	#poll: ReturnType<typeof setInterval> | null = null;
 	#pollPausedUntil = 0;
 
@@ -87,7 +91,11 @@ class PlayerStore {
 		// Warm up the embed's script so the first video starts quickly.
 		loadIframeApi().catch(() => {});
 		this.#sdk = await createPlayer({
-			onReady: (id) => (this.#localDeviceId = id),
+			onReady: (id) => {
+				this.#localDeviceId = id;
+				for (const resolve of this.#readyWaiters.splice(0)) resolve(id);
+			},
+			onNotReady: () => (this.#localDeviceId = null),
 			onStatus: (s, msg) => {
 				this.sdkStatus = s;
 				this.sdkMessage = msg ?? '';
@@ -124,6 +132,42 @@ class PlayerStore {
 		const pick = devices.find((d) => d.isActive) ?? devices[0];
 		if (!pick) throw new NoDeviceError(this.sdkStatus);
 		return pick.id;
+	}
+
+	/**
+	 * Send a command that targets a device. Mobile browsers suspend background
+	 * tabs, and Spotify then forgets this tab's player: commands to it fail
+	 * with 404 "Device not found". On that, reconnect the player (what a page
+	 * reload did) and send the command once more.
+	 */
+	async withDevice<T>(send: (deviceId: string | undefined) => Promise<T>): Promise<T> {
+		try {
+			return await send(await this.targetDevice());
+		} catch (e) {
+			if (!(e instanceof ApiError && e.status === 404)) throw e;
+			// The device we aimed at (ours, or "the active one") is gone.
+			this.#activeDeviceId = null;
+			await this.reconnect();
+			this.unlockAudio();
+			return send(await this.targetDevice());
+		}
+	}
+
+	/** Re-register this tab with Spotify Connect. Resolves to the new device id. */
+	reconnect(): Promise<string | null> {
+		const sdk = this.#sdk;
+		if (!sdk) return Promise.resolve(null);
+		this.#reconnecting ??= (async () => {
+			this.#localDeviceId = null;
+			const ready = new Promise<string | null>((resolve) => {
+				this.#readyWaiters.push(resolve);
+				setTimeout(() => resolve(null), RECONNECT_TIMEOUT_MS);
+			});
+			sdk.disconnect();
+			if (!(await sdk.connect())) return null;
+			return ready;
+		})().finally(() => (this.#reconnecting = null));
+		return this.#reconnecting;
 	}
 
 	/** Must run inside a user gesture once, so mobile browsers allow audio. */
@@ -213,17 +257,19 @@ class PlayerStore {
 		if (!play) return;
 		this.unlockAudio();
 		const ctx = this.contextUri;
-		await this.#run(async () =>
-			remote.play({
-				deviceId: await this.targetDevice(),
-				...(ctx ? { contextUri: ctx, offsetUri: track.uri } : { uris: [track.uri] }),
-				positionMs: Math.round(at)
-			})
+		await this.#run(() =>
+			this.withDevice((deviceId) =>
+				remote.play({
+					deviceId,
+					...(ctx ? { contextUri: ctx, offsetUri: track.uri } : { uris: [track.uri] }),
+					positionMs: Math.round(at)
+				})
+			)
 		);
 	}
 
 	async #resume() {
-		await remote.resume(await this.targetDevice());
+		await this.withDevice(remote.resume);
 	}
 
 	async #run(cmd: () => Promise<unknown>) {

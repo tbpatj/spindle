@@ -10,6 +10,8 @@ export type SdkStatus = 'loading' | 'ready' | 'unsupported' | 'premium-required'
 
 export interface SdkHandlers {
 	onReady(deviceId: string): void;
+	/** Spotify dropped this tab as a device (e.g. a phone suspended the tab). */
+	onNotReady(): void;
 	onStatus(status: SdkStatus, message?: string): void;
 	onState(state: Spotify.PlaybackState | null): void;
 }
@@ -49,7 +51,10 @@ export async function createPlayer(h: SdkHandlers): Promise<Spotify.Player | nul
 		h.onReady(device_id);
 		h.onStatus('ready');
 	});
-	player.addListener('not_ready', () => h.onStatus('loading'));
+	player.addListener('not_ready', () => {
+		h.onNotReady();
+		h.onStatus('loading');
+	});
 	player.addListener('player_state_changed', (s) => h.onState(s));
 	player.addListener('initialization_error', ({ message }) => h.onStatus('unsupported', message));
 	player.addListener('authentication_error', ({ message }) => h.onStatus('error', message));
