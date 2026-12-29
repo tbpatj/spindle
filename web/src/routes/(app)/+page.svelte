@@ -3,7 +3,6 @@
   has its own pull to refresh, which only re-fetches what that view shows.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import HomeHeader, { type HomeFilter } from '#lib/components/home/HomeHeader.svelte';
 	import PodcastsPage from '#lib/components/home/views/PodcastsPage.svelte';
@@ -14,16 +13,16 @@
 	let { data } = $props();
 
 	const VIEWS: HomeFilter[] = ['all', 'playlists', 'artists', 'podcasts'];
-	// The view chosen when Home opened; chips change it from here on.
-	const initial = untrack(() => data.view);
-	let view = $state<HomeFilter>(
-		VIEWS.includes(initial as HomeFilter) ? (initial as HomeFilter) : 'all'
+	// Follows the URL; a tapped chip shows right away, before the URL catches up.
+	let view = $derived<HomeFilter>(
+		VIEWS.includes(data.view as HomeFilter) ? (data.view as HomeFilter) : 'all'
 	);
 
-	// Mirror the chip into the URL (no reload) so Back returns to the same view.
+	// Mirror the chip into the URL so Back returns to the same view. Not a shallow
+	// goto: SvelteKit restores shallow entries as the page underneath ("All").
 	function select(next: HomeFilter) {
 		view = next;
-		void goto(next === 'all' ? '/' : `/?view=${next}`, { replace: true, shallow: true });
+		void goto(next === 'all' ? '/' : `/?view=${next}`, { replace: true });
 	}
 </script>
 

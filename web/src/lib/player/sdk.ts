@@ -44,6 +44,10 @@ export async function createPlayer(h: SdkHandlers): Promise<Spotify.Player | nul
 	const player = new window.Spotify.Player({
 		name: 'Spindle',
 		volume: 0.8,
+		// Lock screen and Bluetooth: track info, and next/previous instead of the
+		// browser's default 15-second skips. The audio plays in the SDK's own
+		// iframe, so only the SDK can set this up, not our page.
+		enableMediaSession: true,
 		getOAuthToken: (cb) => void getToken().then(cb)
 	});
 
